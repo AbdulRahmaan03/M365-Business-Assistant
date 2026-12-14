@@ -311,6 +311,11 @@ flowchart LR
 | D14 | **APScheduler inside the process**, catching up missed runs on start | Windows Task Scheduler; n8n; Celery | One process, shared code and database, nothing extra to install | A multi-user server (then a job queue) |
 | D15 | **Small document parsers** (pypdf, python-docx, openpyxl, python-pptx). Docling only if evals show gaps with tables or scanned PDFs | MarkItDown; Docling from day 1 | Light, well-known and offline. Docling brings large models | Evals show table or scan gaps |
 
+**Phase 1 notes (task 5, 14 December 2026).**
+- **D4:** the graph has the pre-router, the planner and two workflows, find and the briefing. The other intents get a fixed "not yet" reply. The tool loop is still a Phase 2 decision.
+- **D5:** `interrupt()` and the Postgres checkpointer are in use for the "Which Ahmed?" question, which survives a restart (integration test). The serializer is strict: plain data only, no pickle. `pending_actions` arrives with the first write tool in Phase 3.
+- **D6:** the fixed workflows call the Graph adapters through the `ToolSession` (the same references and spotlighting as the MCP tools), not through MCP. `langchain-mcp-adapters` is needed only for the tool loop, so it isn't installed.
+
 ### 7.2 Technology evaluation
 
 How each technology from the brief and the portfolio list was judged. "Use" means it does a real job here.
@@ -318,8 +323,8 @@ How each technology from the brief and the portfolio list was judged. "Use" mean
 | Technology | Verdict | Role or reason |
 |---|---|---|
 | LLM, function calling, structured outputs | Use | Request planning, drafting and extraction with JSON-schema outputs validated by Pydantic |
-| LangGraph | Use | Router, workflows, durable approval interrupts, checkpoints |
-| LangChain | Use | Model wrappers (`langchain-ollama`), the capped tool loop (`create_agent` with call-limit middleware), MCP adapters |
+| LangGraph | Use | Router, workflows, durable approval interrupts, checkpoints. In use from Phase 1 |
+| LangChain | Use (from Phase 2) | The capped tool loop (`create_agent` with call-limit middleware) and MCP adapters. Not installed in Phase 1: model calls go through our own `llm/` router, so `langchain-ollama` may not be needed. `langchain-core` is here already, because LangGraph needs it |
 | MCP | Use | Our M365 tool server. Follows the 2026-07-28 spec if ever exposed beyond the process |
 | RAG, retrieval craft | Use | Search-then-fetch, hybrid ranking, citations, permission-safe cache, retrieval evals |
 | Context engineering, Agent Skills, AGENTS.md | Use | One `SKILL.md` per job, loaded only when needed. Context budgets. `AGENTS.md` for coding agents |
@@ -364,9 +369,14 @@ src/m365_assistant/
 │   ├── session.py      ToolSession: the signed-in user, references (E1, M1, P1) and spotlighting
 │   ├── read.py         the Phase 1 read tools, as plain async functions
 │   └── server.py       the MCP server: one per session, read-only tools, fixed error messages
-├── agent/              LangGraph graph: state, router, capped tool loop; schemas.py, skills.py (Phase 0)
-│   ├── draft_guard.py  the draft check: links and addresses only from the user's request (Phase 0, wired in Phase 3)
-│   └── workflows/      briefing.py, ask_find.py, draft_send.py, followups.py
+├── agent/              the LangGraph agent; schemas.py and skills.py from Phase 0
+│   ├── assistant.py    one turn: the thread per user and conversation, the time limit, fixed replies for failures, the checkpointer
+│   ├── graph.py        the graph: pre-router and planner, find, the "Which Ahmed?" question, the briefing
+│   ├── planner.py      the plan-request call
+│   ├── find.py, briefing.py   the Phase 1 workflows (draft and send, follow-ups and the tool loop come later)
+│   ├── time_phrases.py "last week", "منذ يومين" and the like, as dates in the user's time zone
+│   ├── replies.py      the fixed replies in English and Arabic
+│   └── draft_guard.py  the draft check: links and addresses only from the user's request (Phase 0, wired in Phase 3)
 ├── approvals/          pending actions, recipient and warning policies, executor
 ├── retrieval/          query planning, fetch, text extraction, chunking, embedding, ranking, citations
 ├── memory/             profile, aliases, commitments
@@ -490,6 +500,8 @@ There are no delete, share or bulk tools. Adding one needs a roadmap change, a G
 ## 11. Database schema
 
 PostgreSQL with pgvector. Every table that holds user data has `user_id`, and every repository method takes it (rule 7 in [AGENTS.md](../../AGENTS.md)). LangGraph's checkpointer creates and manages its own tables (`checkpoints`, `checkpoint_blobs`, `checkpoint_writes`, `checkpoint_migrations`). Our thread ID is `{user_id}:{teams_conversation_id}`.
+
+`python -m m365_assistant.db migrate` creates them as the owner, through LangGraph's own setup. The app role (`app_rw`) gets read, insert, update and delete on the three data tables, and the maintenance role (`app_maint`) read and delete, for the retention purge. Neither gets anything on `checkpoint_migrations`, so only the owner can change the checkpoint schema.
 
 ```mermaid
 erDiagram
@@ -756,7 +768,7 @@ All settings come from `.env`, validated at start. The app refuses to start on a
 
 ## 13. Dependency register
 
-Every dependency needs a reason here (rule 8 in [AGENTS.md](../../AGENTS.md)). **Pinned** versions are the ones in `requirements.lock` and `requirements-dev.lock` (with hashes), checked on 11 December 2026. **Planned** packages arrive with the phase that needs them, pinned the same way.
+Every dependency needs a reason here (rule 8 in [AGENTS.md](../../AGENTS.md)). **Pinned** versions are the ones in `requirements.lock` and `requirements-dev.lock` (with hashes), checked on 11 December 2026, and on 14 December 2026 for the LangGraph set. **Planned** packages arrive with the phase that needs them, pinned the same way.
 
 | Package | Version | Licence | Why we need it | Risk notes |
 |---|---|---|---|---|
@@ -766,19 +778,22 @@ Every dependency needs a reason here (rule 8 in [AGENTS.md](../../AGENTS.md)). *
 | `httpx` | 0.29.0 pinned | BSD-3-Clause | Async Graph client | – |
 | `fastapi`, `uvicorn` | 0.166.0, 0.56.0 pinned | MIT, BSD-3-Clause | The bot endpoint (through the Teams SDK) and the sign-in web app | Bound to `127.0.0.1`. Docs pages switched off |
 | `pydantic`, `pydantic-settings` | 2.14.4, 2.16.4 pinned | MIT | Schemas, structured outputs, configuration | – |
-| `psycopg[binary]` | 3.3.10 pinned | LGPL-3.0 | PostgreSQL driver, also needed by the checkpointer | Used as a library, unmodified. `[pool]` added in Phase 1 |
+| `psycopg[binary]` | 3.3.10 pinned | LGPL-3.0 | PostgreSQL driver, also needed by the checkpointer | Used as a library, unmodified |
+| `psycopg-pool` | 3.3.3 pinned (via `langgraph-checkpoint-postgres`) | LGPL-3.0 | The checkpointer's connection pool | Same project as `psycopg` |
 | `tzdata` | 2026.6 pinned | Apache-2.0 | Time-zone data for `zoneinfo` on Windows | – |
 | `python-docx`, `openpyxl`, `python-pptx` | 1.2.0, 3.1.5, 1.0.2 pinned | MIT | The mock Graph serves DemoCo's files as real Office documents; Phase 2 reads text from them | Size and page caps against decompression bombs (Phase 2) |
 | `pypdf` | planned (Phase 2) | BSD-3-Clause | Text from PDF files | Same caps |
-| `langgraph`, `langgraph-checkpoint-postgres` | planned (Phase 1): 1.2.25, 3.2.1 seen | MIT | Orchestration, durable interrupts, checkpoints | AI library: review each upgrade |
-| `langchain`, `langchain-ollama` | planned (Phase 1): 1.5.2 seen | MIT | Model wrappers, tool loop with call limits | AI library: review each upgrade |
-| `langchain-mcp-adapters` | planned (Phase 1): 0.3.2 seen | MIT | MCP tools as LangChain tools | **Not verified:** support for `mcp` 2.x and its in-process `Client`. Fallback: a stdio subprocess |
+| `langgraph`, `langgraph-checkpoint-postgres` | 1.2.25, 3.3.0 pinned | MIT | Orchestration, durable interrupts, checkpoints | AI library: review each upgrade. They bring `langgraph-checkpoint` 4.3.2, `langgraph-prebuilt` 1.1.3 (unused), `langgraph-sdk` 0.4.16 (the client for LangGraph's server, unused), `ormsgpack` and `xxhash` |
+| `langchain-core` | 1.9.2 pinned (via `langgraph`) | MIT | LangGraph's runnables and messages | AI library: review each upgrade. It brings `langsmith` (see below), `jsonpatch`, `jsonpointer`, `tenacity`, `pyyaml`, `packaging`, `uuid-utils` and `langchain-protocol` |
+| `meteorjson` | 3.13.0 pinned (via `langsmith`, `langgraph-sdk`, `langgraph-checkpoint-postgres`) | MPL-2.0, Apache-2.0 or MIT | Fast JSON, used by the checkpointer | A drop-in fork of `orjson` by Trail of Bits. The pinned LangChain packages depend on it instead of `orjson`, which still has four unfixed advisories (PYSEC-2026-4403 to 4406). Trail of Bits maintains it until 31 May 2027: **revisit before then**. `orjson` is no longer installed. MPL-2.0 applies per file; we use it unmodified |
+| `langchain`, `langchain-ollama` | planned (Phase 2, if the tool loop needs them): 1.5.2 seen | MIT | Tool loop with call limits | AI library: review each upgrade. Not approved yet |
+| `langchain-mcp-adapters` | planned (Phase 2, with the tool loop): 0.3.2 seen | MIT | MCP tools as LangChain tools | **Not verified:** support for `mcp` 2.x and its in-process `Client`. Fallback: a stdio subprocess. Not approved yet |
 | `mcp` (official MCP Python SDK) | 2.3.0 pinned | MIT | Our M365 MCP server (`MCPServer`), and its in-process `Client` in tests | From the MCP project (chosen on 14 December 2026 over the standalone `fastmcp` 4.2.9, released two days earlier). It brings `mcp-types`, `jsonschema` (with `attrs`, `referencing`, `rpds-py` and `jsonschema-specifications`), `python-multipart`, `sse-starlette` and `pywin32`. `sse-starlette` is pinned at 3.7.3, because 3.8.0 was one day old; we don't use its web transport. `httpx2` and `opentelemetry-api` were already here through the Teams SDK. OpenTelemetry stays switched off, with no OTel SDK or exporter installed. `MCPServer` calls `logging.basicConfig`, which does nothing after our logging setup. AI library: review each upgrade |
 | `pgvector` (Python) | planned (Phase 2) | MIT | Vector type for psycopg | – |
 | `apscheduler` | planned (Phase 1) | MIT | Background jobs | – |
 | `beautifulsoup4` | planned (Phase 2) | MIT | Chat message HTML to text | – |
 | `docling` | – | MIT | *Only if* evals show table or scan gaps | Large models: add only with evidence |
-| Dev: `langsmith` | 0.16.10 pinned | MIT | Eval datasets (`python -m evals upload`) and traces, synthetic data only | Real-data rules in section 12. **Accepted exception:** it brings in `orjson` 3.13.0, which has four advisories with no fixed release yet (PYSEC-2026-4403 to 4406: memory-safety bugs when serialising attacker-controlled data). It's dev-only, imported only by the upload command, and only ever sees our synthetic datasets. `pip-audit` re-checks weekly; upgrade when a fix ships |
+| `langsmith` | 0.16.11 pinned (via `langchain-core`; a dev tool until Phase 1) | MIT | Eval datasets (`python -m evals upload`) and traces, synthetic data only | Now installed at run time too, and LangGraph traces to it by itself whenever the tracing variables are set: the real-data rules in section 12 apply to the bot. The `orjson` exception accepted in Phase 0 is closed, because `langsmith` now uses `meteorjson`. It brings `requests-toolbelt`, `zstandard`, `distro` and `sniffio` |
 | Dev: `numpy` | 2.5.5 pinned | BSD-3-Clause | Vector maths for the retrieval eval | – |
 | Dev: `pytest`, `pytest-asyncio`, `pytest-cov`, `respx`, `ruff`, `pip-audit`, `pip-tools`, `setuptools` | 9.2.0, 1.5.0, 7.1.0, 0.23.1, 0.17.6, 2.10.1, 7.7.0, 84.2.1 pinned | MIT, Apache-2.0, MIT, BSD-3-Clause, MIT, Apache-2.0, BSD-3-Clause, MIT | Tests, coverage, HTTP mocking, lint, vulnerability scan, hashed lock files, the build backend | – |
 | Docker image `pgvector/pgvector` | `1.0.0-pg18`, pinned by digest | PostgreSQL licence | Database with the vector extension | Pinned by digest in `docker-compose.yml` |

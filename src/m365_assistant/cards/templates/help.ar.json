@@ -4,34 +4,29 @@
   "version": "1.5",
   "rtl": true,
   "body": [
-    { "type": "TextBlock", "text": "مساعد الأعمال لـ M365", "weight": "Bolder", "size": "Large", "wrap": true },
-    {
-      "type": "TextBlock",
-      "text": "معاينة المرحلة 0. أكرر ما تكتبه لاختبار المحادثة والبطاقات. بيانات تجريبية فقط.",
-      "isSubtle": true,
-      "wrap": true
-    },
-    { "type": "TextBlock", "text": "قريبًا", "weight": "Bolder", "spacing": "Medium", "wrap": true },
+    {"type": "TextBlock", "text": "مساعد الأعمال لـ M365", "weight": "Bolder", "size": "Large", "wrap": true},
+    {"type": "TextBlock", "text": "معاينة المرحلة 1. أبحث في بريدك وألخص يومك. لا يُرسل أو يُغيَّر أي شيء.", "isSubtle": true, "wrap": true},
+    {"type": "TextBlock", "text": "جرّب الآن", "weight": "Bolder", "spacing": "Medium", "wrap": true},
     {
       "type": "FactSet",
       "facts": [
-        { "title": "ملخص اليوم", "value": "ملخص يومك (المرحلة 1)" },
-        { "title": "ابحث عن آخر عرض من أحمد", "value": "بحث مع ذكر المصادر (المرحلة 2)" },
-        { "title": "جهزني لاجتماعي القادم", "value": "التحضير للاجتماعات (المرحلة 2)" },
-        { "title": "رد على سارة وأكد الموعد", "value": "مسودات لا تُرسل إلا بعد موافقتك (المرحلة 3)" },
-        { "title": "ماذا وعدت هذا الأسبوع؟", "value": "المتابعات (المرحلة 3)" }
+        {"title": "ملخص اليوم", "value": "اجتماعات اليوم والرسائل التي تحتاجك"},
+        {"title": "ابحث عن آخر عرض من أحمد", "value": "الرسائل المطابقة مع روابطها"},
+        {"title": "مساعدة", "value": "هذه البطاقة"},
+        {"title": "test card", "value": "بطاقة تتغير عند الضغط على أزرارها"},
+        {"title": "اختبار البث", "value": "رد يصل على أجزاء"}
       ]
     },
-    { "type": "TextBlock", "text": "جرّب الآن", "weight": "Bolder", "spacing": "Medium", "wrap": true },
+    {"type": "TextBlock", "text": "قريبًا", "weight": "Bolder", "spacing": "Medium", "wrap": true},
     {
       "type": "FactSet",
       "facts": [
-        { "title": "مساعدة", "value": "هذه البطاقة" },
-        { "title": "test card", "value": "بطاقة تتغير عند الضغط على أزرارها" },
-        { "title": "اختبار البث", "value": "رد يصل على أجزاء" },
-        { "title": "أي شيء آخر", "value": "أكرره لك" }
+        {"title": "جهزني لاجتماعي القادم", "value": "التحضير للاجتماعات (المرحلة 2)"},
+        {"title": "ماذا اتفقنا مع العميل؟", "value": "إجابات مع المصادر من البريد والملفات والمحادثات (المرحلة 2)"},
+        {"title": "رد على سارة وأكد الموعد", "value": "مسودات لا تُرسل إلا بعد موافقتك (المرحلة 3)"},
+        {"title": "ماذا وعدت هذا الأسبوع؟", "value": "المتابعات (المرحلة 3)"}
       ]
     }
   ],
-  "actions": [{ "type": "Action.Execute", "title": "English", "verb": "help", "data": { "language": "en" } }]
+  "actions": [{"type": "Action.Execute", "title": "English", "verb": "help", "data": {"language": "en"}}]
 }

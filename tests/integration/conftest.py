@@ -18,6 +18,7 @@ TEST_DB = "assistant_test"
 TABLES = {
     "users", "link_codes", "documents", "chunks", "pending_actions", "audit_log",
     "commitments", "memories", "briefings", "mail_triage", "sync_state", "feedback",
+    "checkpoint_migrations", "checkpoints", "checkpoint_blobs", "checkpoint_writes",
 }  # fmt: skip
 
 

@@ -1,9 +1,11 @@
-"""The bot's handlers: sign-in (Phase 1), and the Phase 0 checks (echo, the help card, a card that updates in
-place, and a streaming test).
+"""The bot's handlers: commands (help, sign in and out, and the Phase 0 checks), then the agent (Phase 1).
 
-With `DATA_MODE=real` the bot works for signed-in users only: anyone else gets the sign-in card (04 §3). With
-synthetic data there is no sign-in, as before. Later in Phase 1 the message handler hands requests to the agent;
-the Phase 0 commands stay as developer checks.
+- **Commands** are handled here without a model call (03 §3): help, sign in, sign out, test card, test streaming.
+- **Anything else goes to the agent** (agent/assistant.py), with progress shown within 2 seconds (06 §4). Replies
+  are plain text, so content from Microsoft 365 can't add links or formatting; the cards come with task 7.
+- **With `DATA_MODE=real`** the bot works for signed-in users only: anyone else gets the sign-in card (04 §3). The
+  agent isn't wired to real data until the IT security review (07 Phase 1), so signed-in users still get the echo.
+- **Without an agent** (tests, and real data for now) the bot repeats what it's told, as in Phase 0.
 """
 
 from __future__ import annotations
@@ -24,7 +26,9 @@ from microsoft_teams.api import (
 from microsoft_teams.apps import ActivityContext
 from microsoft_teams.cards import AdaptiveCard
 
+from m365_assistant.agent.assistant import Agent, Reply
 from m365_assistant.cards import builders
+from m365_assistant.graph import UserContext
 from m365_assistant.identity import LinkedUser, SignIn
 from m365_assistant.text import Language, language_of
 
@@ -67,10 +71,12 @@ STREAM = {
 
 
 class Handlers:
-    """The bot's message and card-action handlers. `sign_in` is None with synthetic data."""
+    """The bot's message and card-action handlers. `sign_in` is None with synthetic data; `agent` is None when
+    the bot should only repeat what it's told."""
 
-    def __init__(self, sign_in: SignIn | None = None) -> None:
+    def __init__(self, sign_in: SignIn | None = None, agent: Agent | None = None) -> None:
         self.sign_in = sign_in
+        self.agent = agent
 
     async def on_message(self, ctx: ActivityContext[MessageActivity]) -> None:
         text = (ctx.activity.text or "").strip()
@@ -84,10 +90,48 @@ class Handlers:
             await ctx.send(sdk_card(builders.test_card()))
         elif command in TEST_STREAMING:
             await stream_test(ctx, language)
-        elif self.sign_in is not None and await self._signed_in_user(ctx) is None:
-            await self._send_sign_in_card(ctx, language)
         else:
-            await ctx.send(echo(text, language))
+            user = await self._signed_in_user(ctx) if self.sign_in is not None else None
+            if self.sign_in is not None and user is None:
+                await self._send_sign_in_card(ctx, language)
+            elif self.agent is not None and text:
+                await self._agent_turn(ctx, self.agent, text, user)
+            else:
+                await ctx.send(echo(text, language))
+
+    # -- the agent ---------------------------------------------------------------------------------------------
+
+    async def _agent_turn(
+        self, ctx: ActivityContext[MessageActivity], agent: Agent, text: str, user: LinkedUser | None
+    ) -> None:
+        """One request to the agent. Progress shows as an informative update, so the reply must finish that
+        stream: a stream closes only with text or a card in it."""
+        streamed = False
+
+        def progress(message: str) -> None:
+            nonlocal streamed
+            streamed = True
+            ctx.stream.update(message)
+
+        context = UserContext(user.id, user.entra_oid, user.tenant_id) if user else None
+        session = agent.session_for(context)
+        reply = await agent.assistant.handle(session, conversation_id(ctx), text, progress)
+        outgoing = await self._reply_activity(ctx, reply)
+        if streamed:
+            ctx.stream.emit(outgoing)
+        else:
+            await ctx.send(outgoing)
+
+    async def _reply_activity(self, ctx: ActivityContext[Any], reply: Reply) -> MessageActivityInput:
+        if reply.kind == "help":
+            return MessageActivityInput().add_card(sdk_card(builders.help_card(reply.language)))
+        if reply.kind == "sign_in":
+            teams_id = self._teams_id(ctx) if self.sign_in is not None else None
+            if self.sign_in is None or teams_id is None:
+                return plain(NO_USER[reply.language])
+            url = await self.sign_in.link_url(teams_id)
+            return MessageActivityInput().add_card(sdk_card(builders.sign_in_card(reply.language, url)))
+        return plain(reply.text)
 
     async def on_card_action(self, ctx: ActivityContext[AdaptiveCardInvokeActivity]) -> AdaptiveCardInvokeResponse:
         """An `Action.Execute` click: the reply replaces the card in place (06 §4)."""
@@ -166,6 +210,12 @@ _SYNTHETIC = Handlers()
 # Module-level handlers for synthetic data (no sign-in), as in Phase 0.
 on_message = _SYNTHETIC.on_message
 on_card_action = _SYNTHETIC.on_card_action
+
+
+def conversation_id(ctx: ActivityContext[Any]) -> str:
+    """The chat's ID: with the user's ID it keys the conversation's state (03 §3)."""
+    conversation = getattr(ctx.activity, "conversation", None)
+    return str(getattr(conversation, "id", None) or "default")
 
 
 def plain(text: str) -> MessageActivityInput:

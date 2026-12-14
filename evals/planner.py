@@ -12,16 +12,15 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from m365_assistant.agent.planner import PLAN_MAX_TOKENS, UNCLEAR_BELOW, planner_messages
 from m365_assistant.agent.schemas import RequestPlan
-from m365_assistant.agent.skills import load_skill
 from m365_assistant.config import DataClass
-from m365_assistant.llm import LLMError, LLMRouter, Message, ProviderPolicyError, SchemaError, Task
+from m365_assistant.llm import LLMError, LLMRouter, ProviderPolicyError, SchemaError, Task
 
 from . import metrics
 from .datasets import LANGUAGES, PlannerCase
 
 TARGET_INTENTS = frozenset({"meeting_prep", "meeting_update", "meeting_cancel", "invite_response"})
-UNCLEAR_BELOW = 0.5  # the assistant asks a clarifying question below this confidence (03 §3)
 GATES = {"intent_accuracy": 0.90, "schema_valid": 0.98}
 
 
@@ -35,10 +34,6 @@ class PlannerOutcome:
     output_tokens: int | None = None
     ttft_ms: float | None = None
     error: str | None = None
-
-
-def planner_messages(text: str) -> list[Message]:
-    return [Message("system", load_skill("plan-request").body), Message("user", text)]
 
 
 async def run(
@@ -56,7 +51,7 @@ async def run(
                 DataClass.SYNTHETIC,
                 planner_messages(case.text),
                 schema=RequestPlan,
-                max_tokens=300,
+                max_tokens=PLAN_MAX_TOKENS,
                 temperature=0.0,
             )
         except ProviderPolicyError:

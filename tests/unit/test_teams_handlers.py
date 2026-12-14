@@ -12,6 +12,7 @@ import pytest
 from microsoft_teams.api import AdaptiveCardActionCardResponse, AdaptiveCardActionErrorResponse, MessageActivityInput
 from microsoft_teams.cards import AdaptiveCard
 
+from m365_assistant.agent.assistant import Agent, Reply
 from m365_assistant.cards import builders
 from m365_assistant.identity import SignIn, TokenStore
 from m365_assistant.teams import handlers
@@ -235,3 +236,64 @@ async def test_synthetic_data_has_no_sign_in() -> None:
     assert sent.text == handlers.NO_SIGN_IN["en"]
     response = await click("signIn.check", {"language": "en"})
     assert isinstance(response, AdaptiveCardActionErrorResponse)
+
+
+# -- the agent (07 Phase 1 task 5) ----------------------------------------------------------------------------------
+
+
+class StubAssistant:
+    """Answers with a set reply, optionally after a progress update, and records what it was asked."""
+
+    def __init__(self, reply: Reply, progress: str | None = None) -> None:
+        self.reply = reply
+        self.progress = progress
+        self.calls: list[tuple[str, str]] = []
+
+    async def handle(self, session: Any, conversation_id: str, text: str, progress: Any) -> Reply:
+        self.calls.append((conversation_id, text))
+        if self.progress:
+            progress(self.progress)
+        return self.reply
+
+
+def agent_with(reply: Reply, progress: str | None = None) -> tuple[handlers.Handlers, StubAssistant]:
+    stub = StubAssistant(reply, progress)
+    return handlers.Handlers(agent=Agent(stub, lambda _user: None)), stub  # type: ignore[arg-type]
+
+
+async def test_progress_then_the_reply_finishes_the_stream() -> None:
+    bot, stub = agent_with(Reply("results", "en", "3 emails found"), progress="Searching your mail…")
+    ctx = FakeContext(text="find the proposal")
+    ctx.activity.conversation = SimpleNamespace(id="conv-9")
+    await bot.on_message(ctx)  # type: ignore[arg-type]
+    assert stub.calls == [("conv-9", "find the proposal")] and ctx.sent == []
+    (update, (kind, final)) = ctx.stream.events
+    assert update == ("update", "Searching your mail…") and kind == "emit"
+    assert final.text == "3 emails found" and final.text_format == "plain"
+
+
+async def test_a_reply_without_progress_is_sent() -> None:
+    bot, _ = agent_with(Reply("text", "ar", "لا أستطيع"))
+    ctx = FakeContext(text="مرحبا")
+    await bot.on_message(ctx)  # type: ignore[arg-type]
+    (sent,) = ctx.sent
+    assert sent.text == "لا أستطيع" and sent.text_format == "plain" and ctx.stream.events == []
+
+
+async def test_help_and_sign_in_replies_are_cards() -> None:
+    bot, _ = agent_with(Reply("help", "ar"), progress="…")
+    ctx = FakeContext(text="what can you do")
+    await bot.on_message(ctx)  # type: ignore[arg-type]
+    (_, (_, final)) = ctx.stream.events
+    assert final.attachments[0].content.model_dump(by_alias=True, exclude_none=True) == builders.help_card("ar")
+    synthetic, _ = agent_with(Reply("sign_in", "en"))
+    ctx = FakeContext(text="find x")
+    await synthetic.on_message(ctx)  # type: ignore[arg-type]
+    assert ctx.sent[0].text == handlers.NO_USER["en"]  # no sign-in with synthetic data
+
+
+async def test_commands_and_empty_messages_skip_the_agent() -> None:
+    bot, stub = agent_with(Reply("text", "en", "agent"))
+    for text in ("help", "test card", ""):
+        await bot.on_message(FakeContext(text=text))  # type: ignore[arg-type]
+    assert stub.calls == []

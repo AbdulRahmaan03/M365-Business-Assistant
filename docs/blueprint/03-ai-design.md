@@ -20,9 +20,9 @@ The "fast" role handles planning, triage and extraction, and the "chat" role wri
 
 | Job | Trigger | Model calls | Model | User waits |
 |---|---|---|---|---|
-| Daily briefing | 07:00 job | 1 (summarise the top mail items) | Chat | Nothing: it's precomputed |
+| Daily briefing | 07:00 job | 1 (summarise the top mail items) | Chat | Nothing: it's precomputed. On request (until the job arrives in Phase 1 task 6): about 40 s with the model loaded |
 | Meeting prep | 30 minutes before, or on request | 1 per meeting | Chat | Nothing if precomputed. On request: under 60 s at p90, streamed |
-| Find ("Find the latest proposal from Ahmed") | User | 1 (plan) | Fast | Under 10 s: a ranked list, no written answer |
+| Find ("Find the latest proposal from Ahmed") | User | 1 (plan) | Fast | Target under 10 s: a ranked list, no written answer. **Measured in Phase 1: 11–22 s** with the model loaded, because the 8B model fills the fast role ([07 Phase 1](07-delivery-plan.md#3-phase-1--sign-in-graph-client-and-briefing-v1-needs-part-a)) |
 | Ask ("What did we agree with the client last week?") | User | 2 (plan, answer) | Fast + chat | Under 60 s at p90, streamed |
 | Summarise a thread, chat or document | User | 2 | Fast + chat | Under 60 s at p90 |
 | Draft an email or chat message | User | 2 (plan, draft) | Fast + chat | Under 60 s at p90 |
@@ -73,6 +73,22 @@ flowchart TD
 - **Draft check.** Every model-written draft (an email, a chat message or meeting text) goes through `agent/draft_guard.py` before a proposal is stored. A link or email address that the user didn't type in their request blocks the draft, and invisible characters are removed ([05 §5](05-security-governance.md#5-prompt-injection-defences), layer 6). This is code, not a prompt rule. In the bake-off, the same model kept a planted address out of a reply in one run and copied it in the next.
 - **Approvals.** Approvals use `interrupt()`. On resume, LangGraph re-runs the interrupted node from its start. So every side effect, such as creating the Outlook draft, happens in an earlier node, and the interrupt node itself is pure. The resume value is the claimed proposal, not text from the user.
 
+**As built (Phase 1 task 5, 14 December 2026).** `agent/graph.py` holds the graph, and `agent/assistant.py` runs one turn: it takes the user, the conversation and the text, and returns a reply. The Teams handler calls it in synthetic mode; real mode keeps the echo until the IT security review ([07 Phase 1](07-delivery-plan.md#3-phase-1--sign-in-graph-client-and-briefing-v1-needs-part-a)).
+
+| Part | As built |
+|---|---|
+| Nodes | `understand` (pre-router and planner), `find_prepare`, `ask_person` (the `interrupt()`), `find_search`, `briefing`. Workflows are nodes in one graph for now; subgraphs come when Phase 3 adds draft and send |
+| State | Plain data only: the message, language, plan, the prepared search, a pending question, the reply, the last results and the references (E1, M1 …), so "the second one" can work in later turns |
+| Pre-router | Commands (help, test card, sign in) are answered by the Teams handler before the agent. "Brief me" and its Arabic forms skip the planner. Everything else costs one planner call |
+| Not yet built | Meeting prep, writing, follow-ups and memory get a fixed reply naming the phase they arrive in |
+| "Which Ahmed?" | Several matches → a numbered question through `interrupt()`. The answer can be a number, an ordinal ("the second", "الثاني") or a name. A new request replaces the question; after 15 minutes the question expires and the message is treated as a new request |
+| Find | One planner call; code does the rest. Time phrases in English and Arabic (`agent/time_phrases.py`), the sender resolved from the directory, then a mail search (G18). If no email has every word, it searches again for any of them and says so. "Latest" sorts newest first, whether the planner put it in the time phrase, the keywords or nowhere |
+| Briefing | Today's meetings (G20) and unread mail since the start of the previous working day (G19). An email "needs you" when it's unread, not from you, and either sent To you or marked important. The top 5 go to one summarise call (`daily-briefing` skill), spotlighted. If the model is down or slow, the briefing shows subjects instead. An email from outside the company whose sender uses a colleague's exact name gets a ⚠ ([05 S4](05-security-governance.md#4-threat-model-stride)) |
+| Checkpoints | `AsyncPostgresSaver` for the pilot, `InMemorySaver` for the synthetic demo. Both use a strict serializer: JSON and msgpack of plain data only, no pickle, and no rebuilding of unknown classes |
+| Limits | One turn may take `MAX_TURN_SECONDS` (120). Each failure has a fixed reply (section 12). Logs record the outcome, reply kind and duration, never the message |
+
+The design's capped tool loop, LangChain and `langchain-mcp-adapters` aren't installed yet: the fixed workflows call the Graph adapters through the `ToolSession` directly, and model calls go through our own `llm/` router. The tool loop is a Phase 2 decision.
+
 ## 4. Skills (Agent Skills format)
 
 Each job's instructions live in `skills/<job>/SKILL.md`, in the Agent Skills format: a folder with a `SKILL.md` that has `name` and `description` front matter, loaded by **progressive disclosure**.
@@ -91,7 +107,7 @@ This keeps prompts small for a small model, and lets prompts be reviewed like co
 | `draft-email`, `draft-chat-message`, `meeting-change` | Draft and send workflow |
 | `extract-commitments`, `triage-mail` | Background jobs |
 
-**Status (Phase 0).** `plan-request` and `draft-email` exist, loaded by `m365_assistant.agent.skills` (a folder name must match the skill's `name`, and reference files can't be read from outside the skill's folder). The eval judge's rubric is `evals/skills/judge-draft`. The other skills arrive with their workflows.
+**Status.** `plan-request` and `draft-email` exist from Phase 0, and `daily-briefing` from Phase 1 task 5. They're loaded by `m365_assistant.agent.skills` (a folder name must match the skill's `name`, and reference files can't be read from outside the skill's folder). The eval judge's rubric is `evals/skills/judge-draft`. The other skills arrive with their workflows.
 
 **Bilingual keywords.** The planner writes search keywords in the message's language and, for an Arabic message, adds each one in English as well, because many files and emails are in English. In the Phase 0 baseline, search alone found far fewer sources for Arabic questions than for English ones (see section 10).
 
@@ -265,6 +281,8 @@ class RequestPlan(BaseModel):
 
 The model never outputs IDs, email addresses or URLs that code will act on. It outputs names and phrases, and code resolves them against the directory, the user's chats and the calendar. Anything ambiguous goes back to the user as a question.
 
+Code treats the plan as a hint. With `ministral-3:8b`, "the latest proposal" often comes back with `latest` among the keywords and no time phrase, and "most recent" or "آخر" may be dropped altogether. So find also reads "latest" words in the keywords and the message, and drops them from the search words. In `BriefingSummary`, code keeps only references the workflow gave the model, each once, and strips links, addresses and invisible characters from every line.
+
 ## 8. Memory
 
 | Kind | Where | What | Lifetime |
@@ -371,13 +389,13 @@ All eval data is synthetic. It comes from a fictional company ("DemoCo": 36 peop
 
 | Failure | Detected by | What the user sees and what happens |
 |---|---|---|
-| Ollama down or model missing | Health check, connection error | "The local AI model isn't available right now." "Find" still works and returns search results without a written answer |
-| Model too slow | `MAX_TURN_SECONDS` timer | Shows the sources found so far and says the answer timed out |
+| Ollama down or model missing | Health check, connection error | "The local AI model isn't available right now." The design has "find" still working, but while one model fills both roles, find needs it for the plan. "Brief me" still works: it skips the planner and shows subjects instead of summaries |
+| Model too slow | `MAX_TURN_SECONDS` timer | "That took too long, so I stopped." The briefing gives its summary call only the time left in the turn, and shows subjects if it runs out |
 | Invalid structured output | Pydantic validation | One repair attempt, then "I couldn't do that, could you rephrase?" |
 | Graph `429` or `503` | Status code | Reads wait for `Retry-After` (up to 3 attempts), then a clear message |
 | Sign-in expired or revoked | MSAL error | A new sign-in card |
 | Graph `403` | Status code | "You don't have access to that item." Never retried with other scopes |
-| Nothing found | Empty or weak evidence | Says so, and suggests different words or sources |
+| Nothing found | Empty or weak evidence | Says so, and suggests different words or sources. Find first searches again for any of the words, and says so when that's what it shows |
 | Citation check fails | Citation checker | Bad citations are removed. If none are left, the sources are shown instead of an answer |
 | Injection suspected | Detector | ⚠ on the source. The source can't feed the tool loop or any proposal |
 | Write fails | Executor | "Not sent" with the reason. Status `failed`, audited, not retried automatically |

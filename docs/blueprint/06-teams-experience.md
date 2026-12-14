@@ -27,7 +27,7 @@
 | First run | Opens the chat, says anything | Welcome text, then a **sign-in card**. After sign-in: "You're set up. Try 'brief me'." plus the help card |
 | Morning briefing | "Good morning" or "brief me" (or opens the chat after 07:30) | Shows the precomputed **briefing card** at once, after a quick calendar re-check |
 | Meeting prep | "Prepare me for tomorrow's meetings" or taps **Prep** on the briefing | One **meeting prep card** per meeting. Precomputed ones appear at once; others show progress and arrive in under a minute |
-| Find | "Find the latest proposal from Ahmed" | If there are two Ahmeds: "Which Ahmed? Ahmed Khan (Finance) / Ahmed Saeed (Logistics)". Then a **results card** |
+| Find | "Find the latest proposal from Ahmed" | If there are two Ahmeds: "Which Ahmed? Ahmed Khan (Finance) / Ahmed Saeed (Logistics)". Then a **results card**. **Phase 1 task 5:** the question is a numbered list in plain text, answered with a number, an ordinal ("the second") or a name. A new request replaces it, and it expires after 15 minutes. Buttons and the results card come with task 7 |
 | Ask | "What did we agree with the client last week?" | Progress updates, then an **answer card** with numbered sources. If unsure: "I couldn't find a clear answer. These look closest: …" |
 | Summarise | "Summarise the marketing group chat this week" | A short summary with sources and the decisions and open questions it found |
 | Reply by email | "Reply to Sarah confirming the revised delivery date" | Finds the email, writes the reply, saves it in Outlook Drafts, and shows the **email approval card** |
@@ -48,6 +48,7 @@
 | Anything over 2 seconds | An informative progress update within 2 s: "Searching your mail, files and chats…", "Reading 6 documents…", "Writing the answer…" |
 | Long answers in Teams (Phase 4) | Streamed with the Teams SDK (needs `microsoft-teams-apps` 2.0.15 or later). Teams limits apply: a stream times out after 10 minutes, it can't be stopped, and proactive messages can't stream. The final message carries the card |
 | Agents Playground | **Checked in Phase 0** (Playground 0.2.31, Teams SDK 2.2.2): an informative update ("Searching your mail, files and chats…") shows at once, the answer then grows piece by piece, and the final message replaces it, in English and in Arabic. The fallback, if a later version stops streaming, is one short progress message, then the result |
+| Agent turns (Phase 1 task 5) | "Working on it…" as soon as a request needs the planner, then "Searching your mail…" or "Preparing your briefing…". The reply ends the stream. **Checked in Agents Playground** on 14 December 2026, with the model loaded: the "Which Ahmed?" question in 11.6 s, the results after the answer in 31 ms, the briefing in 40 s. The Playground waits for long turns. The Teams SDK answers Teams' request only when the turn ends, so **check in Phase 4** how real Teams handles turns over 15 seconds. If it times them out, answer at once and send the result as a separate message |
 | Background results (meeting prep, briefing) | Shown when asked, at once. Proactive nudges come only in Phase 4, in real Teams |
 | Approval cards after a click | The card is replaced in place with a result card ("Sent ✓ 10:41 · Open in Outlook") through `Action.Execute`, so it can't be clicked twice. **Checked in Phase 0** with the `test card` command: an input's value arrives with the click, the card is replaced in place, and the finished card has no buttons |
 
@@ -70,6 +71,7 @@
   - A value from a person or from Microsoft 365 may only fill a plain-text slot (a `TextRun` in a `RichTextBlock`, or an input's value) or button data, never a field that renders markdown. The builder refuses a template that breaks this.
   - Every card is checked before it's sent: version 1.5, at most 4 actions, known element types and verbs, no images, `Action.OpenUrl` only to allow-listed hosts, and under 28 KB. The Teams SDK's own card model doesn't check these.
   - Plain chat replies that repeat a person's words are sent as plain text, so markdown in them isn't rendered.
+  - Until the briefing and results cards (Phase 1 task 7), the agent's replies are plain text too, with links on their own lines. Agents Playground shows plain text without line breaks (only markdown keeps them, and markdown would render links and images from email subjects), so those replies read as one paragraph there until the cards arrive.
 
 ## 6. Card designs
 
@@ -427,10 +429,10 @@ A blocked draft never reaches an approval card (the draft check, [05 §5](05-sec
 
 | Say | Result |
 |---|---|
-| `help` | What the assistant can do, with example prompts |
+| `help` | What the assistant can do, with example prompts. In Phase 1 the help card says what works now (brief me, find) and what comes next |
 | `brief me`, `good morning` | Today's briefing |
 | `prep my next meeting`, `prepare me for tomorrow` | Meeting prep cards |
-| `find …` | Results card |
+| `find …` | Results card (plain text until Phase 1 task 7) |
 | `follow-ups`, `what did I promise`, `who hasn't replied` | Follow-ups card |
 | `settings` | Language, tone, briefing time |
 | `what do you remember about me`, `forget …` | Memory list or deletion |

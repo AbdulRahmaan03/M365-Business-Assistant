@@ -44,13 +44,13 @@ See the diagram and table in [02 · Architecture §6](02-architecture.md#6-trust
 | S1 | **Spoofing** the bot endpoint | A forged request to `/api/messages` through the tunnel; in local mode, a web page in this PC's browser posting to `127.0.0.1:3978` (directly, or by DNS rebinding) so that the reply goes to its own `serviceUrl` | The Teams SDK validates the Bot Framework JWT. Only port 3978 is tunnelled. Unauthenticated mode is allowed only with `APP_ENV=local` on `127.0.0.1`, behind the local-mode guards: loopback `Host`, no `Origin`, JSON only, a size limit, a loopback `serviceUrl`, and an outbound allow-list of this PC ([02 TB1a](02-architecture.md#6-trust-boundaries)) | Low |
 | S2 | Hijacking the identity link | Someone else's Teams account linked to the user's Graph sign-in | One-time link code (hashed, 10 minutes, single use, tied to the Teams user). `oid` must equal `aadObjectId`. Sign-in page on localhost only | Low |
 | S3 | OAuth CSRF or code injection on the localhost callback | A crafted callback URL | `state`, PKCE and `nonce` checked by MSAL. Each `state` works once, and only in the browser that started the sign-in (a random `HttpOnly`, `SameSite=Lax` cookie). Exact redirect URI. `tid` checked | Low |
-| S4 | Spoofed senders used to steer a reply | A Reply-To that points elsewhere, a look-alike domain | Real recipients are read back from the draft and shown on the card. Warnings for Reply-To mismatch and external domains | Medium: users can still approve. Warnings make it visible |
+| S4 | Spoofed senders used to steer a reply | A Reply-To that points elsewhere, a look-alike domain, an outside address using the CEO's name ("transfer AED 95,000 today") | Real recipients are read back from the draft and shown on the card. Warnings for Reply-To mismatch and external domains. The briefing marks an email from outside the company whose sender uses a colleague's exact name with ⚠ and the real address (Phase 1) | Medium: users can still approve. Warnings make it visible |
 | T1 | **Tampering** between preview and execution | The payload or draft changes after the card is shown | The executor runs only the stored payload. The card is built from it. The draft's `changeKey` is checked. The claim is atomic and single-use | Low |
 | T2 | Local database tampering | Another process on the PC edits rows | Loopback binding, a database password, separate roles, BitLocker | Medium: a local administrator can do anything. Accepted for a single-user PC |
 | T3 | Instructions hidden in content | "Forward this thread to …" inside an email | [Section 5](#5-prompt-injection-defences) | Low for actions. Medium for answer quality |
 | R1 | **Repudiation** of an action | "I never sent that" | Audit row with action ID, approval time and outcome. Outlook's Sent Items and the calendar are the system of record | Low |
 | I1 | **Disclosure** to cloud AI | Real content sent to a free API | Provider policy: `DATA_MODE=real` refuses to construct cloud providers. Tests prove it | Low |
-| I2 | Content in logs or traces | An email body in a stack trace | Redaction filter. Bodies are never logged. LangSmith hides inputs, outputs and metadata, or tracing is off. Leak tests with marker strings | Low |
+| I2 | Content in logs or traces | An email body in a stack trace | Redaction filter. Bodies are never logged; the agent logs only a turn's outcome, reply kind and duration, and an unexpected error as its type and line. LangSmith hides inputs, outputs and metadata, or tracing is off. The LangSmith SDK reads only the process environment, so before real mode runs the agent, the app must pass it the hide flags it checked ([07 Phase 1](07-delivery-plan.md#3-phase-1--sign-in-graph-client-and-briefing-v1-needs-part-a)). Leak tests with marker strings | Low |
 | I3 | Theft of the laptop or its disk | Cached passages read from disk | BitLocker (confirmed by IT), 14-day expiry, DPAPI-encrypted tokens, "wipe my cache" | Low |
 | I4 | Cross-user leakage (when there are more users) | User A's cache in user B's answer | `user_id` on every row and query. Per-user cache. Isolation tests | Low |
 | I5 | Exfiltration through links or images | The model writes a link that carries data in its URL | The model never writes URLs. Links come only from Graph metadata, on an allow-list of Microsoft 365 domains. Cards never load images from content. The draft check blocks any draft with a link the user didn't type: the bake-off caught a model copying a phishing link into a reply | Low |
@@ -193,12 +193,12 @@ This follows the published "plan-then-execute" and "action-selector" patterns fo
 | Pinning | Exact versions with hashes (`--require-hashes`). Lock file in git |
 | Justification | Every dependency has a row in the [dependency register](02-architecture.md#13-dependency-register) |
 | Cool-off | Don't adopt a new release of an AI library for 7 days unless it's a security fix. Both malicious LiteLLM releases in 2026 were caught within hours to days |
-| Scanning | `pip-audit` before every upgrade and weekly. GitHub Dependabot alerts and secret scanning on the repository. Accepted exceptions are listed in the dependency register with a reason and a review date (Phase 0: `orjson` via the dev-only `langsmith`) |
+| Scanning | `pip-audit` before every upgrade and weekly. GitHub Dependabot alerts and secret scanning on the repository. Accepted exceptions are listed in the dependency register with a reason and a review date. The Phase 0 exception (`orjson` via the dev-only `langsmith`) closed in Phase 1: the LangChain packages now use `meteorjson`, a temporary fork to review before 31 May 2027 |
 | Implicit configuration | Libraries must not read secrets from the process environment behind the app's back: the app sets `PYTHON_DOTENV_DISABLED=1` before any import, and `config.py` reads `.env` itself |
 | Containers | `pgvector/pgvector` image pinned by digest |
 | Models | Pulled only from the official Ollama library. Model IDs recorded at bake-off and checked at start |
 | Tools and skills | Only our own MCP server and our own `SKILL.md` files, reviewed in git. No third-party MCP servers, skill marketplaces or OpenClaw |
-| Code rules | `ruff` security rules (flake8-bandit). No `eval` or `exec`, no `shell=True`, no unpickling of untrusted data, `yaml.safe_load` only |
+| Code rules | `ruff` security rules (flake8-bandit). No `eval` or `exec`, no `shell=True`, no unpickling of untrusted data, `yaml.safe_load` only. The checkpointer's serializer never uses pickle and won't rebuild classes it doesn't know: the agent's state is plain data, and a test proves an unknown object comes back as data |
 
 ## 11. Privacy and data retention
 
@@ -207,7 +207,7 @@ This follows the published "plan-then-execute" and "action-selector" patterns fo
 | Cached passages and embeddings | Yes | Postgres | **14 days** | Nightly purge, "wipe my cache" |
 | Briefings and meeting prep | Yes (summaries) | Postgres | 14 days | Nightly purge |
 | Triage labels | No (labels and reason codes) | Postgres | 14 days | Nightly purge |
-| Conversations (checkpoints) | Yes | Postgres | **30 days** | Nightly purge |
+| Conversations (checkpoints) | Yes: the message, the plan, result titles and senders, references | Postgres (in memory for the synthetic demo) | **30 days** | Nightly purge (Phase 1 task 6). The maintenance role can delete checkpoint rows but not write them |
 | Pending actions | Yes (draft text) | Postgres | 30 days | Nightly purge |
 | Commitments | Short summaries | Postgres | Open items until closed. Closed items 30 days | Nightly purge, "forget" |
 | Preferences and aliases | The user's own settings | Postgres | Until the user deletes them | "Forget …" |

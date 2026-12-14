@@ -8,7 +8,12 @@ An AI assistant that lives in Microsoft Teams and works across your Outlook mail
 > - the eval harness, and the model bake-off, which chose `ministral-3:8b` for planning and writing and `bge-m3` for search ([report](evals/reports/bakeoff-2026-12.md));
 > - an echo bot in the Agents Playground.
 >
-> Phase 1 so far: sign-in with your Microsoft 365 account on this PC, with the tokens encrypted. Next come the Graph client and the first briefing. The design is in [`docs/blueprint`](docs/blueprint/), and the developer commands are in [AGENTS.md](AGENTS.md#commands).
+> Phase 1 so far:
+> - sign-in with your Microsoft 365 account on this PC, with the tokens encrypted;
+> - the Graph client and its first adapters, and the Microsoft 365 MCP server with five read tools;
+> - the agent (LangGraph): "brief me" and mail "find", in English and Arabic, working in the Agents Playground on the demo company. Real mail waits for the IT security review.
+>
+> Next come the 07:00 briefing job, the briefing and results cards, and the checks on the real tenant. The design is in [`docs/blueprint`](docs/blueprint/), and the developer commands are in [AGENTS.md](AGENTS.md#commands).
 
 ## What the first version does
 

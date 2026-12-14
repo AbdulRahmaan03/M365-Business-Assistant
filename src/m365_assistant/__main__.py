@@ -1,7 +1,9 @@
 """Start the assistant: `python -m m365_assistant`.
 
-The bot for the Agents Playground listens on 127.0.0.1:3978. With DATA_MODE=real the sign-in server joins it on
-127.0.0.1:8000, in the same asyncio loop (02 §8.1). The scheduler arrives later in Phase 1.
+The bot for the Agents Playground listens on 127.0.0.1:3978. With synthetic data the agent answers as DemoCo's
+pilot user. With DATA_MODE=real the sign-in server joins it on 127.0.0.1:8000, in the same asyncio loop (02 §8.1),
+and signed-in users get the echo until the agent is wired to real data after the IT security review. The scheduler
+arrives later in Phase 1.
 """
 
 from __future__ import annotations
@@ -22,10 +24,16 @@ async def run(settings: Settings) -> None:
     from m365_assistant.teams.app import MESSAGING_PATH, serve
 
     if settings.data_mode is not DataClass.REAL:
-        log.info(
-            "Bot listening on http://%s:%s%s (synthetic data)", settings.bind_host, settings.bot_port, MESSAGING_PATH
-        )
-        await serve(settings)
+        from m365_assistant.agent.assistant import demo_agent
+
+        async with demo_agent(settings) as agent:
+            log.info(
+                "Bot listening on http://%s:%s%s (synthetic data, agent on DemoCo)",
+                settings.bind_host,
+                settings.bot_port,
+                MESSAGING_PATH,
+            )
+            await serve(settings, handlers.Handlers(agent=agent))
         return
 
     from m365_assistant.identity import MsalAuth, PostgresIdentityStore, SignIn, TokenStore

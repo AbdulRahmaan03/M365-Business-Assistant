@@ -47,7 +47,7 @@ async def people_resolve(session: ToolSession, name: str) -> str:
     refs, lines = [], []
     for person in found:
         ref = session.add("person", person.email.lower(), person.display_name)
-        if _internal(person.email, own):
+        if is_internal(person.email, own):
             where = "colleague"
         else:
             where = "external" + (f" ({one_line(person.company, 60)})" if person.company else "")
@@ -113,7 +113,7 @@ async def mail_search(
         mail = hit.summary
         ref = session.add("email", mail.id, mail.subject, mail.web_link, mail.received)
         text = f"Subject: {one_line(mail.subject, 200)}\n{one_line(hit.snippet or mail.preview, MAX_SNIPPET_CHARS)}"
-        blocks.append(session.block(text, source="email", ref=ref, **_mail_attributes(mail, style, own)))
+        blocks.append(session.block(text, source="email", ref=ref, **mail_attributes(mail, style, own)))
     header = (
         f"{len(hits)} email{'s' if len(hits) != 1 else ''} found. The first three are the best matches, the rest "
         "are newest first. Read one with mail_read and its reference."
@@ -135,7 +135,7 @@ async def mail_read(session: ToolSession, ref: str) -> str:
     body = message.body.strip()
     if len(body) > MAX_BODY_CHARS:
         body = body[:MAX_BODY_CHARS].rstrip() + "\n[The rest of this email is cut.]"
-    attributes = _mail_attributes(mail, style, own)
+    attributes = mail_attributes(mail, style, own)
     recipients = [*mail.to, *mail.cc]
     if recipients:
         names = ", ".join(_name(a) for a in recipients[:5])
@@ -247,7 +247,7 @@ def _date(value: str | None, name: str) -> date | None:
         raise ToolError(f"'{name}' must be a date as YYYY-MM-DD.") from None
 
 
-def _internal(email: str, own_domain: str) -> bool:
+def is_internal(email: str, own_domain: str) -> bool:
     domain = email.rsplit("@", 1)[-1].lower() if "@" in email else ""
     return bool(own_domain) and (domain == own_domain or domain.endswith("." + own_domain))
 
@@ -260,11 +260,11 @@ def _span(refs: list[str]) -> str:
     return refs[0] if len(refs) == 1 else f"{refs[0]}–{refs[-1]}"
 
 
-def _mail_attributes(mail: graph_mail.MailSummary, style: TimeStyle, own: str) -> dict[str, str]:
+def mail_attributes(mail: graph_mail.MailSummary, style: TimeStyle, own: str) -> dict[str, str]:
     sender = mail.sender
     side = "unknown"
     if sender and sender.email:
-        side = "internal" if _internal(sender.email, own) else "external"
+        side = "internal" if is_internal(sender.email, own) else "external"
     attributes = {"from": _name(sender), "sender": side}
     if mail.received:
         attributes["received"] = style.when(mail.received)

@@ -4,6 +4,10 @@ Run with `python -m m365_assistant.db migrate`. The runner connects as the datab
 `app_rw` and `app_maint` roles if they don't exist, and sets their passwords from DATABASE_URL and
 DATABASE_MAINT_URL. Passwords are hashed (SCRAM) on this PC before they're sent, so no plain-text
 password ever appears in SQL.
+
+The agent's conversation state lives in LangGraph's checkpoint tables (02 D5). LangGraph creates and upgrades
+them with its own numbered migrations, so the runner calls those too, as the owner, then grants the app what it
+needs: the app's role can't create tables.
 """
 
 from __future__ import annotations
@@ -17,6 +21,8 @@ from psycopg import sql
 
 OWNER_ROLE = "assistant_owner"
 APP_ROLES = ("app_rw", "app_maint")
+# LangGraph's tables. checkpoint_migrations is LangGraph's own version list, which only the migration reads.
+CHECKPOINT_TABLES = ("checkpoints", "checkpoint_blobs", "checkpoint_writes")
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,7 +94,20 @@ def apply(conn: psycopg.Connection, role_passwords: dict[str, str]) -> list[str]
                 "INSERT INTO schema_migrations (version, name) VALUES (%s, %s)", (migration.version, migration.name)
             )
         applied.append(migration.version)
+    apply_checkpoint_tables(conn)
     return applied
+
+
+def apply_checkpoint_tables(conn: psycopg.Connection) -> None:
+    """Create or upgrade LangGraph's checkpoint tables, then grant: the app reads and writes conversation state,
+    maintenance reads and deletes it (the 30-day purge, 05 §11). Runs every time; both steps are idempotent."""
+    from langgraph.checkpoint.postgres import PostgresSaver  # LangGraph loads only for migrations and the agent
+
+    PostgresSaver(conn).setup()  # type: ignore[arg-type]  # autocommit: some steps build indexes concurrently
+    for table in CHECKPOINT_TABLES:
+        name = sql.Identifier(table)
+        conn.execute(sql.SQL("GRANT SELECT, INSERT, UPDATE, DELETE ON {} TO app_rw").format(name))
+        conn.execute(sql.SQL("GRANT SELECT, DELETE ON {} TO app_maint").format(name))
 
 
 def _ensure_roles(conn: psycopg.Connection, role_passwords: dict[str, str]) -> None:

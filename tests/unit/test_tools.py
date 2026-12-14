@@ -315,6 +315,21 @@ def test_how_times_are_shown() -> None:
         style.when(datetime(2026, 12, 17, 15, 0))
 
 
+def test_how_times_are_shown_in_arabic() -> None:
+    style = TimeStyle(DUBAI, True, datetime(2026, 12, 14, 8, 0, tzinfo=UTC), "ar")
+    start = datetime(2026, 12, 17, 11, 0, tzinfo=UTC)  # 15:00 in Dubai
+    assert style.when(start) == "الخميس 17 ديسمبر، 15:00"
+    assert style.span(start, start + timedelta(minutes=30)) == "الخميس 17 ديسمبر، 15:00–15:30"
+    assert style.day(date(2027, 1, 7)) == "الخميس 7 يناير 2027"
+    midnight = style.day_start(date(2026, 12, 17))
+    assert style.span(midnight, midnight + timedelta(days=1), all_day=True) == "الخميس 17 ديسمبر، طوال اليوم"
+    twelve = TimeStyle(DUBAI, False, style.now, "ar")
+    assert twelve.clock(start) == "3:00 م" and twelve.clock(datetime(2026, 12, 17, 20, 5, tzinfo=UTC)) == "12:05 ص"
+    assert style.in_language("en").when(start) == "Thu 17 Dec, 15:00"
+    assert style.in_language("fr").language == "en"  # unknown languages fall back to English
+    assert style.today() == date(2026, 12, 14)
+
+
 def test_text_helpers() -> None:
     assert clean("see https://a.example/x?y=1 and WWW.b.example.\n\n\n\nok") == "see [link] and [link]\n\nok"
     assert one_line("  a\n b\tc  ", 10) == "a b c"

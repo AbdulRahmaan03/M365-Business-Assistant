@@ -51,3 +51,21 @@ class EmailDraft(BaseModel):
     body: str = Field(min_length=1, max_length=6000)
     missing: list[str] = Field(default_factory=list, max_length=10)
     tone: Literal["formal", "neutral", "friendly"]
+
+
+class BriefingItem(BaseModel):
+    """One email in the briefing, as one line. `ref` must be one the workflow gave the model."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    ref: str = Field(pattern=r"^E\d{1,4}$")
+    summary: str = Field(min_length=1, max_length=200)
+    why: str = Field(default="", max_length=150)
+
+
+class BriefingSummary(BaseModel):
+    """The daily briefing's one model call: a line for each important email (03 §7)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    top_items: list[BriefingItem] = Field(default_factory=list, max_length=8)

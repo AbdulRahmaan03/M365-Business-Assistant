@@ -7,6 +7,7 @@ and nothing here logs them.
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 
@@ -87,25 +88,36 @@ def message(item: Json) -> MailMessage:
 
 
 # G6
-def mail_query(words: str, *, sender: str | None = None, since: date | None = None, until: date | None = None) -> str:
+def mail_query(
+    words: str | Sequence[str],
+    *,
+    sender: str | None = None,
+    since: date | None = None,
+    until: date | None = None,
+) -> str:
     """The KQL for a mail search. The user's words pass through as KQL; the sender is quoted; dates are whole
-    days (until is inclusive)."""
-    parts = [" ".join(words.split())[:MAX_QUERY]] if words.strip() else []
+    days (until is inclusive). Several groups of words are alternatives, such as the same request in Arabic and in
+    English: any group may match, each with the same sender and dates."""
+    groups = [words] if isinstance(words, str) else list(words)
+    groups = [" ".join(group.split())[:MAX_QUERY] for group in groups if group.strip()]
+    filters = []
     if sender and (who := " ".join(_QUOTES.sub(" ", sender).split())[:200]):
-        parts.append(f'from:"{who}"')
+        filters.append(f'from:"{who}"')
     if since:
-        parts.append(f"received>={since.isoformat()}")
+        filters.append(f"received>={since.isoformat()}")
     if until:
-        parts.append(f"received<={until.isoformat()}")
-    if not parts:
+        filters.append(f"received<={until.isoformat()}")
+    if not groups and not filters:
         raise GraphError(400, "BadRequest", "A mail search needs words, a sender or dates.")
-    return " ".join(parts)
+    if len(groups) <= 1:
+        return " ".join([*groups, *filters])
+    return " OR ".join(f"({' '.join([group, *filters])})" for group in groups)
 
 
 async def search_mail(
     graph: GraphApi,
     user: UserContext,
-    words: str,
+    words: str | Sequence[str],
     *,
     sender: str | None = None,
     since: date | None = None,

@@ -10,9 +10,10 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import Any
 
 from ..graph import GraphApi, UserContext
 from ..graph.people import MailboxSettings, Profile, get_mailbox_settings, get_profile
@@ -20,6 +21,7 @@ from ..security.spotlight import new_boundary, spotlight
 from ..times import TimeStyle, uses_24_hour_clock, zone_for
 
 PREFIXES = {"email": "E", "meeting": "M", "person": "P"}
+MAX_SOURCES = 200  # references kept per conversation; the oldest go first
 _URL = re.compile(r"(?i)\b(?:https?://|www\.)\S+")
 _REF = re.compile(r"[A-Z]\d{1,4}")
 
@@ -98,6 +100,11 @@ class ToolSession:
         self.sources[ref] = Source(ref, kind, graph_id, title, web_link, when)
         return ref
 
+    def export_sources(self) -> dict[str, dict[str, str]]:
+        """The references as plain data, for the conversation's checkpoint: the newest MAX_SOURCES."""
+        kept = list(self.sources.values())[-MAX_SOURCES:]
+        return {source.ref: source_to_state(source) for source in kept}
+
     def source(self, ref: str, kind: str) -> Source:
         cleaned = ref.strip().upper()
         found = self.sources.get(cleaned) if _REF.fullmatch(cleaned) else None
@@ -125,3 +132,33 @@ def one_line(text: str, limit: int) -> str:
     """A subject, name or location on one line, cut to `limit` characters."""
     flat = " ".join(clean(text).split())
     return flat if len(flat) <= limit else flat[: limit - 1].rstrip() + "…"
+
+
+def source_to_state(source: Source) -> dict[str, str]:
+    """A Source as plain strings, so checkpoints hold no Python objects (02 §11)."""
+    return {
+        "ref": source.ref,
+        "kind": source.kind,
+        "graph_id": source.graph_id,
+        "title": source.title,
+        "web_link": source.web_link,
+        "when": source.when.isoformat() if source.when else "",
+    }
+
+
+def sources_from_state(data: Mapping[str, Any] | None) -> dict[str, Source]:
+    """References saved by `export_sources`. Anything malformed is dropped rather than trusted."""
+    sources: dict[str, Source] = {}
+    for ref, item in (data or {}).items():
+        if not isinstance(item, Mapping) or item.get("ref") != ref or not _REF.fullmatch(str(ref)):
+            continue
+        kind = str(item.get("kind", ""))
+        if PREFIXES.get(kind) != ref[0] or not item.get("graph_id"):
+            continue
+        try:
+            when = datetime.fromisoformat(str(item["when"])) if item.get("when") else None
+        except ValueError:
+            when = None
+        title, link = str(item.get("title", "")), str(item.get("web_link", ""))
+        sources[ref] = Source(ref, kind, str(item["graph_id"]), title, link, when)
+    return sources

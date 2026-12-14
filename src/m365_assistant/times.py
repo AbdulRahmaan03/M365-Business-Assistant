@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta, tzinfo
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -64,47 +64,85 @@ def uses_24_hour_clock(time_format: str | None) -> bool:
     return not time_format or "H" in time_format or "tt" not in time_format
 
 
+# Day and month names from tables, not strftime, so the process locale can't change them. Arabic as used in the
+# UAE: Gregorian month names and Western digits (06 §9).
+DAY_NAMES = {
+    "en": ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"),
+    "ar": ("الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"),
+}
+MONTH_NAMES = {
+    "en": ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"),
+    "ar": (
+        "يناير",
+        "فبراير",
+        "مارس",
+        "أبريل",
+        "مايو",
+        "يونيو",
+        "يوليو",
+        "أغسطس",
+        "سبتمبر",
+        "أكتوبر",
+        "نوفمبر",
+        "ديسمبر",
+    ),
+}
+_WORDS = {
+    "en": {"am": "am", "pm": "pm", "all_day": "all day", "comma": ","},
+    "ar": {"am": "ص", "pm": "م", "all_day": "طوال اليوم", "comma": "،"},
+}
+
+
 @dataclass(frozen=True, slots=True)
 class TimeStyle:
-    """How one user sees times."""
+    """How one user sees times. The tools give the model English times; replies use the reply's language."""
 
     zone: tzinfo
     hour24: bool
     now: datetime  # aware, for deciding when to show the year
+    language: str = "en"  # "en" or "ar"
 
     def local(self, moment: datetime) -> datetime:
         if moment.tzinfo is None:
             raise ValueError("Times must be timezone-aware.")
         return moment.astimezone(self.zone)
 
+    def in_language(self, language: str) -> TimeStyle:
+        return replace(self, language=language if language in DAY_NAMES else "en")
+
+    def today(self) -> date:
+        return self.local(self.now).date()
+
     def day(self, value: datetime | date) -> str:
-        """ "Thu 10 Dec", with the year when it isn't this year."""
+        """ "Thu 10 Dec" ("الخميس 10 ديسمبر"), with the year when it isn't this year."""
         when = self.local(value).date() if isinstance(value, datetime) else value
-        text = f"{when:%a} {when.day} {when:%b}"
-        return text if when.year == self.local(self.now).year else f"{text} {when.year}"
+        names, months = DAY_NAMES[self.language], MONTH_NAMES[self.language]
+        text = f"{names[when.weekday()]} {when.day} {months[when.month - 1]}"
+        return text if when.year == self.today().year else f"{text} {when.year}"
 
     def clock(self, moment: datetime) -> str:
         local = self.local(moment)
         if self.hour24:
             return f"{local:%H:%M}"
         hour = local.hour % 12 or 12
-        return f"{hour}:{local:%M} {'am' if local.hour < 12 else 'pm'}"
+        return f"{hour}:{local:%M} {_WORDS[self.language]['am' if local.hour < 12 else 'pm']}"
 
     def when(self, moment: datetime) -> str:
         """ "Thu 10 Dec, 15:00" """
-        return f"{self.day(moment)}, {self.clock(moment)}"
+        return f"{self.day(moment)}{_WORDS[self.language]['comma']} {self.clock(moment)}"
 
     def span(self, start: datetime, end: datetime, *, all_day: bool = False, zone: tzinfo | None = None) -> str:
         """ "Thu 10 Dec, 15:00–15:30", "Thu 10 Dec, all day" or "Thu 10 Dec – Sat 12 Dec, all day".
 
         An all-day event runs from midnight to midnight in the zone it was created in (`zone`, if known), so its
         days are read there: in the user's zone it could look like two days."""
+        words = _WORDS[self.language]
         if all_day:
             days_zone = zone or self.zone
             first = start.astimezone(days_zone).date()
             last = max(first, (end.astimezone(days_zone) - timedelta(minutes=1)).date())
             days = self.day(first) if first == last else f"{self.day(first)} – {self.day(last)}"
-            return f"{days}, all day"
+            return f"{days}{words['comma']} {words['all_day']}"
         if self.local(start).date() == self.local(end).date():
             return f"{self.when(start)}–{self.clock(end)}"
         return f"{self.when(start)} – {self.when(end)}"

@@ -102,7 +102,12 @@ gantt
 2. `graph/client.py`: concurrency limits, `Retry-After` for reads, no write retries, paging, `$batch`, and redaction of URLs and tokens. **Built on 14 December 2026** and tested against a fake Graph ([04 §8](04-microsoft-365-integration.md#8-throttling-paging-and-batching)). It hasn't called the real Graph yet: the first real call is the G1 check in task 8.
 3. Adapters for G1–G3, G5–G7, G10, G18–G20 and G51. **Built on 14 December 2026** (`graph/people.py`, `mail.py`, `calendar.py`, `paging.py`), with contract tests against the mock and through the real client. Recorded fixtures from the real tenant come with task 8.
 4. The MCP server with the first read tools: `people_resolve`, `mailbox_settings`, `mail_search`, `mail_read`, `calendar_view`. **Built on 14 December 2026:** the five tools (`tools/read.py`) and the MCP server around them (`tools/server.py`, official MCP Python SDK 2.3.0), with tests through the SDK's in-process client for user isolation, references, spotlighting, errors and logs ([02 §10](02-architecture.md#10-mcp-tool-catalogue)).
-5. The LangGraph skeleton: pre-router, planner (`plan-request` skill), the briefing workflow, and mail "find".
+5. The LangGraph skeleton: pre-router, planner (`plan-request` skill), the briefing workflow, and mail "find". **Built on 14 December 2026** (`agent/`, the `daily-briefing` skill, the Postgres checkpointer with a strict serializer; how it works is in [03 §3](03-ai-design.md#3-orchestration-langgraph)). The bot runs it in synthetic mode on DemoCo.
+   - **Tested:** unit tests for time phrases (English and Arabic), find, the briefing and the graph with fake models; an integration test with mock Graph and Postgres (a "Which Ahmed?" question survives a restart, and the database roles keep their limits); and a live run in Agents Playground with `ministral-3:8b`.
+   - **Fixed after the live run:** a search needed every keyword, and the planner adds extra ones ("purchase order" for "PO"), so find now searches again for any of them and says so. "Latest" often lands in the keywords instead of the time phrase, so code reads it from there and from the message. The fake "CEO" email in the briefing now carries a ⚠ with its real address ([05 S4](05-security-governance.md#4-threat-model-stride)).
+   - **Not met: find in under 10 s at p90.** The planner call takes 11–22 s with the model loaded, and about 74 s when Ollama has to load it first; the search itself takes milliseconds. One 8B model on this CPU can't meet the target. The options are a smaller planner model (none passed the Phase 0 planner gate), a code-only path for simple "find X from Y" requests, or a relaxed target. **Decision needed.**
+   - **Known limits:** an Arabic name ("حمد") doesn't match a directory name written in English ("Hamad Al Ketbi"); aliases arrive with memory in Phase 3. While one model fills both roles, find needs it for the plan, so with Ollama down only "brief me" works ([03 §12](03-ai-design.md#12-failure-handling)).
+   - **Real mode still answers with the echo** until the IT security review. Wiring it needs: sessions for the signed-in user, the Postgres checkpointer in `__main__`, and passing the LangSmith hide flags to the process environment, because the SDK reads only that ([05 I2](05-security-governance.md#4-threat-model-stride)).
 6. Jobs: inbox triage (delta, every 5 minutes), the briefing at 07:00 with catch-up on start, and the nightly retention purge.
 7. Cards: sign-in, help, briefing, results. Progress messages.
 8. The real-tenant checks in [04 §11](04-microsoft-365-integration.md#11-real-tenant-checks-phase-1-day-1). Record the results in 04.
@@ -120,7 +125,7 @@ gantt
 ### Acceptance criteria
 - [ ] Sign-in works end to end with the pilot account, including MFA. A different account is refused.
 - [ ] The briefing is ready by 07:30 (or at the next start) on 5 working days in a row, and every item links to its source.
-- [ ] Mail "find" answers in under 10 s at p90.
+- [ ] Mail "find" answers in under 10 s at p90. **Not met on 14 December 2026:** 11–22 s with the model loaded (task 5).
 - [ ] The real-tenant checklist is complete, with results recorded in 04.
 - [ ] Leak tests and sign-in tests pass.
 

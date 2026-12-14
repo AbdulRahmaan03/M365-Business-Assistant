@@ -110,6 +110,24 @@ def test_mail_query() -> None:
         mail.mail_query("   ", sender=' " ')
 
 
+def test_mail_query_alternatives_share_the_sender_and_dates() -> None:
+    query = mail.mail_query(["تصاريح المواقف", "parking  permits", " "], sender="Sara", since=date(2027, 1, 1))
+    assert query == (
+        '(تصاريح المواقف from:"Sara" received>=2027-01-01) OR (parking permits from:"Sara" received>=2027-01-01)'
+    )
+    assert mail.mail_query(["delivery", ""]) == "delivery"
+    assert mail.mail_query([], until=date(2027, 1, 2)) == "received<=2027-01-02"
+
+
+async def test_mail_search_matches_either_alternative(graph: MockGraph, omar: UserContext) -> None:
+    english = await mail.search_mail(graph, omar, "forklift")
+    either = await mail.search_mail(graph, omar, ["nosuchwordanywhere", "forklift"])
+    assert english and {h.summary.id for h in either} == {h.summary.id for h in english}
+    later = await mail.search_mail(graph, omar, ["nosuchwordanywhere", "forklift"], since=date(2027, 1, 20))
+    assert later and all(h.summary.received and h.summary.received.date() >= date(2027, 1, 19) for h in later)
+    assert len(later) < len(either)  # the dates apply to every alternative
+
+
 async def test_mail_search(graph: MockGraph, omar: UserContext) -> None:
     recorder = Recorder(graph)
     hits = await mail.search_mail(recorder, omar, "delivery", size=500)
