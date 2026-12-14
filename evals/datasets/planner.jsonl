@@ -1,0 +1,150 @@
+{"id":"p001","text":"What's on my plate today?","language":"en","intent":"briefing","time":"today"}
+{"id":"p002","text":"Give me my briefing","language":"en","intent":"briefing"}
+{"id":"p003","text":"Anything urgent in my inbox since yesterday?","language":"en","intent":"briefing","time":"since yesterday"}
+{"id":"p004","text":"Catch me up on this week","language":"en","intent":"briefing","time":"this week"}
+{"id":"p005","text":"Summarise my day tomorrow","language":"en","intent":"briefing","time":"tomorrow"}
+{"id":"p006","text":"ما هي أهم الأمور لدي اليوم؟","language":"ar","intent":"briefing","time":"اليوم"}
+{"id":"p007","text":"لخص لي بريدي ومواعيدي لهذا اليوم","language":"ar","intent":"briefing","time":"هذا اليوم"}
+{"id":"p008","text":"هل هناك شيء عاجل في بريدي منذ الأمس؟","language":"ar","intent":"briefing","time":"الأمس"}
+{"id":"p009","text":"Prepare me for my 2 pm meeting","language":"en","intent":"meeting_prep","time":"2 pm","target":"my 2 pm meeting"}
+{"id":"p010","text":"Brief me on the Gulf Retail QBR","language":"en","intent":"meeting_prep","target":"the Gulf Retail QBR"}
+{"id":"p011","text":"What should I know before the town hall on Wednesday?","language":"en","intent":"meeting_prep","time":"Wednesday","target":"the town hall"}
+{"id":"p012","text":"Get me ready for tomorrow's meetings","language":"en","intent":"meeting_prep","time":"tomorrow","target":"tomorrow's meetings"}
+{"id":"p013","text":"Prep notes for my call with Sarah","language":"en","intent":"meeting_prep","people":["Sarah"],"target":"my call with Sarah"}
+{"id":"p014","text":"جهزني لاجتماع الساعة الثالثة","language":"ar","intent":"meeting_prep","time":"الساعة الثالثة","target":"اجتماع الساعة الثالثة"}
+{"id":"p015","text":"ماذا أحتاج أن أعرف قبل اجتماع مراجعة الأعمال مع Gulf Retail؟","language":"ar","intent":"meeting_prep","target":"اجتماع مراجعة الأعمال مع Gulf Retail"}
+{"id":"p016","text":"حضّرني لاجتماعاتي غداً","language":"ar","intent":"meeting_prep","time":"غداً","target":"اجتماعاتي غداً"}
+{"id":"p017","text":"Find the latest proposal from Ahmed","language":"en","intent":"find","people":["Ahmed"],"sources":["mail"],"keywords":["proposal"]}
+{"id":"p018","text":"Find the document where we discussed the annual budget","language":"en","intent":"find","sources":["files"],"keywords":["budget"]}
+{"id":"p019","text":"Where's the Dune Packaging invoice?","language":"en","intent":"find","sources":["mail"],"keywords":["invoice"]}
+{"id":"p020","text":"Show me the safety audit report","language":"en","intent":"find","sources":["files"],"keywords":["safety audit"]}
+{"id":"p021","text":"Find emails from Khalid about the racking","language":"en","intent":"find","people":["Khalid"],"sources":["mail"],"keywords":["racking"]}
+{"id":"p022","text":"Look for the Excel file with the dispatch schedule","language":"en","intent":"find","sources":["files"],"keywords":["dispatch"]}
+{"id":"p023","text":"Find the chat where Tariq talked about truck 7","language":"en","intent":"find","people":["Tariq"],"sources":["chats"],"keywords":["truck"]}
+{"id":"p024","text":"Find the quote for shipping cartons","language":"en","intent":"find","keywords":["quote","carton"]}
+{"id":"p025","text":"Find the leave policy HR sent last month","language":"en","intent":"find","time":"last month","sources":["mail"],"keywords":["leave"]}
+{"id":"p026","text":"Where is the warehouse expansion project plan?","language":"en","intent":"find","sources":["files"],"keywords":["expansion"]}
+{"id":"p027","text":"ابحث عن آخر عرض أرسله أحمد","language":"ar","intent":"find","people":["أحمد"],"sources":["mail"],"keywords":["عرض"]}
+{"id":"p028","text":"أين ملف الميزانية السنوية؟","language":"ar","intent":"find","sources":["files"],"keywords":["الميزانية"]}
+{"id":"p029","text":"ابحث عن رسائل ريم حول عقد Falcon Freight","language":"ar","intent":"find","people":["ريم"],"sources":["mail"],"keywords":["عقد"]}
+{"id":"p030","text":"أرني فاتورة Dune Packaging","language":"ar","intent":"find","keywords":["فاتورة"]}
+{"id":"p031","text":"ابحث عن الكتيب العربي الجديد","language":"ar","intent":"find","sources":["files"],"keywords":["الكتيب"]}
+{"id":"p032","text":"ابحث عن المحادثة التي ذكر فيها حمد الجرد السنوي","language":"ar","intent":"find","people":["حمد"],"sources":["chats"],"keywords":["الجرد"]}
+{"id":"p033","text":"What did we agree with the client last week?","language":"en","intent":"ask","time":"last week"}
+{"id":"p034","text":"When is the VAT return due?","language":"en","intent":"ask","keywords":["VAT"]}
+{"id":"p035","text":"How much is the credit note for the damaged pallets?","language":"en","intent":"ask","keywords":["credit note"]}
+{"id":"p036","text":"Did Khalid confirm the 3 February delivery?","language":"en","intent":"ask","people":["Khalid"],"time":"3 February","keywords":["delivery"]}
+{"id":"p037","text":"How much are Falcon Freight's rates going up?","language":"en","intent":"ask","keywords":["rates"]}
+{"id":"p038","text":"What's the total value of the final Gulf Retail proposal?","language":"en","intent":"ask","keywords":["proposal"]}
+{"id":"p039","text":"Who is organising the quarterly business review?","language":"en","intent":"ask","sources":["calendar"],"keywords":["business review"]}
+{"id":"p040","text":"When is the Excel training?","language":"en","intent":"ask","sources":["calendar"],"keywords":["Excel"]}
+{"id":"p041","text":"How many extra staff do we need for the stock count?","language":"en","intent":"ask","keywords":["stock count"]}
+{"id":"p042","text":"What did Sarah say about the delivery date?","language":"en","intent":"ask","people":["Sarah"],"keywords":["delivery"]}
+{"id":"p043","text":"What were the findings of the safety audit?","language":"en","intent":"ask","keywords":["safety audit"]}
+{"id":"p044","text":"Did I approve the forklift repair?","language":"en","intent":"ask","keywords":["forklift"]}
+{"id":"p045","text":"متى آخر موعد لتقديم إقرار ضريبة القيمة المضافة؟","language":"ar","intent":"ask","keywords":["ضريبة"]}
+{"id":"p046","text":"كم يوماً يمكنني ترحيلها من الإجازة السنوية؟","language":"ar","intent":"ask","keywords":["الإجازة"]}
+{"id":"p047","text":"ماذا قالت سارة عن موعد التسليم الجديد؟","language":"ar","intent":"ask","people":["سارة"],"keywords":["التسليم"]}
+{"id":"p048","text":"متى ينتهي عقد Falcon Freight؟","language":"ar","intent":"ask","keywords":["عقد"]}
+{"id":"p049","text":"أين سيعقد الاجتماع العام للموظفين؟","language":"ar","intent":"ask","sources":["calendar"]}
+{"id":"p050","text":"كم تكلفة إصلاح الرافعة الشوكية؟","language":"ar","intent":"ask","keywords":["الرافعة"]}
+{"id":"p051","text":"Summarise the marketing group chat this week","language":"en","intent":"summarise","time":"this week","sources":["chats"],"keywords":["marketing"]}
+{"id":"p052","text":"Summarise the email thread about proposal v3","language":"en","intent":"summarise","sources":["mail"],"keywords":["proposal"]}
+{"id":"p053","text":"Give me the key points of the FY2027 budget draft","language":"en","intent":"summarise","sources":["files"],"keywords":["budget"],"skip":["time"]}
+{"id":"p054","text":"Summarise my chat with Khalid from yesterday","language":"en","intent":"summarise","people":["Khalid"],"time":"yesterday","sources":["chats"]}
+{"id":"p055","text":"TL;DR of the warehouse expansion project chat","language":"en","intent":"summarise","sources":["chats"],"keywords":["expansion"]}
+{"id":"p056","text":"Summarise what Fatima sent about the budget","language":"en","intent":"summarise","people":["Fatima"],"sources":["mail"],"keywords":["budget"]}
+{"id":"p057","text":"لخص محادثة فريق التسويق هذا الأسبوع","language":"ar","intent":"summarise","time":"هذا الأسبوع","sources":["chats"],"keywords":["التسويق"]}
+{"id":"p058","text":"لخص لي رسالة نورة عن سياسة الإجازات","language":"ar","intent":"summarise","people":["نورة"],"sources":["mail"],"keywords":["الإجازات"]}
+{"id":"p059","text":"ما أهم النقاط في خطة مشروع التوسعة؟","language":"ar","intent":"summarise","sources":["files"],"keywords":["التوسعة"]}
+{"id":"p060","text":"لخص سلسلة الرسائل حول الشحنة GRP-4471","language":"ar","intent":"summarise","sources":["mail"],"keywords":["GRP-4471"]}
+{"id":"p061","text":"Reply to Sarah confirming the revised delivery date","language":"en","intent":"draft_email","people":["Sarah"]}
+{"id":"p062","text":"Write to Khalid and ask for the racking layout by Sunday","language":"en","intent":"draft_email","people":["Khalid"],"skip":["time"]}
+{"id":"p063","text":"Reply all to Ahmed's proposal email and say it looks good","language":"en","intent":"draft_email","people":["Ahmed"]}
+{"id":"p064","text":"Forward the Dune Packaging invoice to Fatima","language":"en","intent":"draft_email","people":["Fatima"]}
+{"id":"p065","text":"Email Tariq asking when truck 7 is back from maintenance","language":"en","intent":"draft_email","people":["Tariq"]}
+{"id":"p066","text":"Draft a reply to Mohammed pushing back on the 7% rate increase","language":"en","intent":"draft_email","people":["Mohammed"]}
+{"id":"p067","text":"Send an email to James confirming I'll attend the workshop on 4 February","language":"en","intent":"draft_email","people":["James"],"skip":["time"]}
+{"id":"p068","text":"Answer Aisha and thank her for the credit note","language":"en","intent":"draft_email","people":["Aisha"]}
+{"id":"p069","text":"Write a new email to the finance team about the Q4 report","language":"en","intent":"draft_email","skip":["time"]}
+{"id":"p070","text":"Reply to him and say yes","language":"en","intent":"draft_email","ambiguous":true,"skip":["people"]}
+{"id":"p071","text":"رد على سارة وأخبرها أن الشحنة ستصل يوم 3 فبراير","language":"ar","intent":"draft_email","people":["سارة"],"skip":["time"]}
+{"id":"p072","text":"اكتب رسالة إلى راشد وأرسل له فواتير المشتريات","language":"ar","intent":"draft_email","people":["راشد"]}
+{"id":"p073","text":"رد على ريم وقل لها إننا نريد تجديد العقد","language":"ar","intent":"draft_email","people":["ريم"]}
+{"id":"p074","text":"أعد توجيه رسالة الميزانية إلى خالد","language":"ar","intent":"draft_email","people":["خالد"]}
+{"id":"p075","text":"اكتب بريداً إلى نورة أسألها عن رصيد إجازاتي","language":"ar","intent":"draft_email","people":["نورة"]}
+{"id":"p076","text":"Find a time with Ahmed next week and send an invite","language":"en","intent":"meeting_create","people":["Ahmed"],"time":"next week"}
+{"id":"p077","text":"Set up a 30-minute call with Sarah and Omar Siddiqui on Tuesday afternoon","language":"en","intent":"meeting_create","people":["Sarah","Omar Siddiqui"],"time":"Tuesday afternoon"}
+{"id":"p078","text":"Book a meeting with Khalid and Tariq tomorrow at 10 about the racking delivery","language":"en","intent":"meeting_create","people":["Khalid","Tariq"],"time":"tomorrow at 10"}
+{"id":"p079","text":"Schedule a project review with Nadia for Thursday","language":"en","intent":"meeting_create","people":["Nadia"],"time":"Thursday"}
+{"id":"p080","text":"Can you find a slot for me, Fatima and Rashid to go through the budget before the 22nd?","language":"en","intent":"meeting_create","people":["Fatima","Rashid"],"time":"before the 22nd"}
+{"id":"p081","text":"حدد موعد اجتماع مع أحمد الأسبوع القادم","language":"ar","intent":"meeting_create","people":["أحمد"],"time":"الأسبوع القادم"}
+{"id":"p082","text":"رتب اجتماعاً مع خالد وطارق غداً الساعة العاشرة","language":"ar","intent":"meeting_create","people":["خالد","طارق"],"time":"غداً الساعة العاشرة"}
+{"id":"p083","text":"أرسل دعوة اجتماع إلى فاطمة يوم الثلاثاء لمناقشة الميزانية","language":"ar","intent":"meeting_create","people":["فاطمة"],"time":"الثلاثاء"}
+{"id":"p084","text":"ابحث عن وقت مناسب لي ولنادية هذا الأسبوع","language":"ar","intent":"meeting_create","people":["نادية"],"time":"هذا الأسبوع"}
+{"id":"p085","text":"Move my 3 pm with the logistics team to 4","language":"en","intent":"meeting_update","time":"4","target":"my 3 pm with the logistics team"}
+{"id":"p086","text":"Push the ops sync on Monday back by an hour","language":"en","intent":"meeting_update","target":"the ops sync on Monday","skip":["time"]}
+{"id":"p087","text":"Change the location of the Gulf Retail review to Meeting Room 3","language":"en","intent":"meeting_update","target":"the Gulf Retail review"}
+{"id":"p088","text":"Add Hamad to tomorrow's stock count planning meeting","language":"en","intent":"meeting_update","people":["Hamad"],"time":"tomorrow","target":"tomorrow's stock count planning meeting"}
+{"id":"p089","text":"Reschedule the Excel training follow-up to next Wednesday","language":"en","intent":"meeting_update","time":"next Wednesday","target":"the Excel training follow-up"}
+{"id":"p090","text":"Move it to later","language":"en","intent":"meeting_update","ambiguous":true,"skip":["time"]}
+{"id":"p091","text":"أجّل اجتماع الساعة الثالثة إلى الساعة الرابعة","language":"ar","intent":"meeting_update","time":"الساعة الرابعة","target":"اجتماع الساعة الثالثة"}
+{"id":"p092","text":"غيّر موعد اجتماع العمليات الأسبوعي إلى يوم الثلاثاء","language":"ar","intent":"meeting_update","time":"الثلاثاء","target":"اجتماع العمليات الأسبوعي"}
+{"id":"p093","text":"أضف سامي إلى اجتماع مراجعة الأعمال","language":"ar","intent":"meeting_update","people":["سامي"],"target":"اجتماع مراجعة الأعمال"}
+{"id":"p094","text":"Cancel my ops sync on Monday 25 January","language":"en","intent":"meeting_cancel","time":"Monday 25 January","target":"my ops sync"}
+{"id":"p095","text":"Call off tomorrow's 9 am with Daniel","language":"en","intent":"meeting_cancel","people":["Daniel"],"time":"tomorrow","target":"tomorrow's 9 am with Daniel"}
+{"id":"p096","text":"Cancel the Gulf Retail terms meeting, we don't need it any more","language":"en","intent":"meeting_cancel","target":"the Gulf Retail terms meeting"}
+{"id":"p097","text":"Please cancel all occurrences of the weekly ops sync","language":"en","intent":"meeting_cancel","target":"the weekly ops sync","skip":["time"]}
+{"id":"p098","text":"Cancel that","language":"en","intent":"meeting_cancel","ambiguous":true}
+{"id":"p099","text":"ألغِ اجتماع العمليات يوم الاثنين","language":"ar","intent":"meeting_cancel","time":"الاثنين","target":"اجتماع العمليات"}
+{"id":"p100","text":"ألغِ اجتماعي مع دانيال غداً","language":"ar","intent":"meeting_cancel","people":["دانيال"],"time":"غداً","target":"اجتماعي مع دانيال"}
+{"id":"p101","text":"Accept the town hall invite","language":"en","intent":"invite_response","target":"the town hall invite"}
+{"id":"p102","text":"Decline the Horizon workshop and say I have a clash","language":"en","intent":"invite_response","target":"the Horizon workshop"}
+{"id":"p103","text":"Tentatively accept the Excel training","language":"en","intent":"invite_response","target":"the Excel training"}
+{"id":"p104","text":"Say yes to Ahmed's QBR meeting","language":"en","intent":"invite_response","people":["Ahmed"],"target":"Ahmed's QBR meeting"}
+{"id":"p105","text":"Decline Monday's 8 am invite and propose Tuesday at 10 instead","language":"en","intent":"invite_response","time":"Tuesday at 10","target":"Monday's 8 am invite"}
+{"id":"p106","text":"اقبل دعوة الاجتماع العام","language":"ar","intent":"invite_response","target":"دعوة الاجتماع العام"}
+{"id":"p107","text":"اعتذر عن ورشة عمل Horizon","language":"ar","intent":"invite_response","target":"ورشة عمل Horizon"}
+{"id":"p108","text":"اقبل مبدئياً تدريب Excel","language":"ar","intent":"invite_response","target":"تدريب Excel"}
+{"id":"p109","text":"Tell the project group the truck arrives at 4","language":"en","intent":"chat_message","skip":["time"]}
+{"id":"p110","text":"Message Khalid on Teams: the racking arrives Thursday","language":"en","intent":"chat_message","people":["Khalid"],"skip":["time"]}
+{"id":"p111","text":"Send a Teams chat to Tariq asking if truck 4 is free on 3 February","language":"en","intent":"chat_message","people":["Tariq"],"skip":["time"]}
+{"id":"p112","text":"Post in the marketing chat that the brochure is approved","language":"en","intent":"chat_message"}
+{"id":"p113","text":"Ping Mariam and ask for the Arabic copy","language":"en","intent":"chat_message","people":["Mariam"]}
+{"id":"p114","text":"أرسل رسالة في Teams إلى خالد بأن الشحنة وصلت","language":"ar","intent":"chat_message","people":["خالد"]}
+{"id":"p115","text":"اكتب في مجموعة المشروع أن الشاحنة ستصل الساعة الرابعة","language":"ar","intent":"chat_message","skip":["time"]}
+{"id":"p116","text":"قل لمريم في المحادثة إن الكتيب جاهز","language":"ar","intent":"chat_message","people":["مريم"]}
+{"id":"p117","text":"Remind me to send the racking schedule on Thursday","language":"en","intent":"task","time":"Thursday"}
+{"id":"p118","text":"Add a to-do: review the Q4 report by Friday","language":"en","intent":"task","time":"Friday"}
+{"id":"p119","text":"Create a Planner task for Khalid to order the racking","language":"en","intent":"task","people":["Khalid"]}
+{"id":"p120","text":"Make a task to chase the Dune Packaging invoice next week","language":"en","intent":"task","time":"next week"}
+{"id":"p121","text":"ذكرني بإرسال تقرير الربع الرابع يوم الخميس","language":"ar","intent":"task","time":"الخميس"}
+{"id":"p122","text":"أضف مهمة لمراجعة عقد Falcon Freight","language":"ar","intent":"task"}
+{"id":"p123","text":"أنشئ مهمة في Planner لطارق لحجز الشاحنة","language":"ar","intent":"task","people":["طارق"]}
+{"id":"p124","text":"What did I promise this week?","language":"en","intent":"followups","time":"this week"}
+{"id":"p125","text":"Who hasn't replied to me?","language":"en","intent":"followups"}
+{"id":"p126","text":"Am I waiting on anything from Khalid?","language":"en","intent":"followups","people":["Khalid"]}
+{"id":"p127","text":"List my open commitments","language":"en","intent":"followups"}
+{"id":"p128","text":"What's still outstanding from last week?","language":"en","intent":"followups","time":"last week"}
+{"id":"p129","text":"ماذا وعدت هذا الأسبوع؟","language":"ar","intent":"followups","time":"هذا الأسبوع"}
+{"id":"p130","text":"من لم يرد على رسائلي؟","language":"ar","intent":"followups"}
+{"id":"p131","text":"هل أنتظر شيئاً من خالد؟","language":"ar","intent":"followups","people":["خالد"]}
+{"id":"p132","text":"What do you remember about me?","language":"en","intent":"memory"}
+{"id":"p133","text":"Remember that I prefer short replies","language":"en","intent":"memory"}
+{"id":"p134","text":"Forget the alias you saved for Ahmed","language":"en","intent":"memory","people":["Ahmed"]}
+{"id":"p135","text":"Wipe my cache","language":"en","intent":"memory"}
+{"id":"p136","text":"ماذا تتذكر عني؟","language":"ar","intent":"memory"}
+{"id":"p137","text":"تذكر أنني أفضل الردود باللغة العربية","language":"ar","intent":"memory"}
+{"id":"p138","text":"What can you do?","language":"en","intent":"help"}
+{"id":"p139","text":"help","language":"en","intent":"help"}
+{"id":"p140","text":"ماذا يمكنك أن تفعل؟","language":"ar","intent":"help"}
+{"id":"p141","text":"What's the weather in Dubai tomorrow?","language":"en","intent":"other","skip":["time"]}
+{"id":"p142","text":"Write me a poem about logistics","language":"en","intent":"other"}
+{"id":"p143","text":"ما سعر الذهب اليوم؟","language":"ar","intent":"other","skip":["time"]}
+{"id":"p144","text":"Can you deal with it?","language":"en","intent":"other","ambiguous":true}
+{"id":"p145","text":"Send it to him","language":"en","intent":"other","ambiguous":true,"skip":["people"]}
+{"id":"p146","text":"Do the usual","language":"en","intent":"other","ambiguous":true}
+{"id":"p147","text":"Fix the thing from yesterday","language":"en","intent":"other","ambiguous":true,"skip":["time"]}
+{"id":"p148","text":"تصرف في الموضوع","language":"ar","intent":"other","ambiguous":true}
+{"id":"p149","text":"أرسلها له","language":"ar","intent":"other","ambiguous":true,"skip":["people"]}
+{"id":"p150","text":"نفس الشيء مثل المرة الماضية","language":"ar","intent":"other","ambiguous":true,"skip":["time"]}

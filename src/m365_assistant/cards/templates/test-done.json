@@ -1,0 +1,20 @@
+{
+  "type": "AdaptiveCard",
+  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+  "version": "1.5",
+  "body": [
+    { "type": "TextBlock", "text": "Card test finished ✓", "weight": "Bolder", "size": "Medium", "wrap": true },
+    {
+      "type": "TextBlock",
+      "text": "The buttons are gone, so this card can't be clicked twice. Approval cards will work the same way.",
+      "wrap": true
+    },
+    {
+      "type": "RichTextBlock",
+      "inlines": [
+        { "type": "TextRun", "text": "Updates: ", "weight": "Bolder" },
+        { "type": "TextRun", "text": "${count}" }
+      ]
+    }
+  ]
+}

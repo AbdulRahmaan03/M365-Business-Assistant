@@ -1,0 +1,32 @@
+{
+  "type": "AdaptiveCard",
+  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+  "version": "1.5",
+  "body": [
+    { "type": "TextBlock", "text": "Card test", "weight": "Bolder", "size": "Medium", "wrap": true },
+    {
+      "type": "TextBlock",
+      "text": "Type something and press **Update card**. This card should change in place, without a new message.",
+      "wrap": true
+    },
+    {
+      "type": "RichTextBlock",
+      "inlines": [
+        { "type": "TextRun", "text": "Shown: ", "weight": "Bolder" },
+        { "type": "TextRun", "text": "${shown}" }
+      ]
+    },
+    {
+      "type": "RichTextBlock",
+      "inlines": [
+        { "type": "TextRun", "text": "Updates: ", "weight": "Bolder" },
+        { "type": "TextRun", "text": "${count}" }
+      ]
+    },
+    { "type": "Input.Text", "id": "typed", "label": "Text", "value": "${typed}", "maxLength": 500 }
+  ],
+  "actions": [
+    { "type": "Action.Execute", "title": "Update card", "verb": "testCard.update", "data": { "updates": "${updates}" } },
+    { "type": "Action.Execute", "title": "Finish", "verb": "testCard.finish", "data": { "updates": "${updates}" } }
+  ]
+}

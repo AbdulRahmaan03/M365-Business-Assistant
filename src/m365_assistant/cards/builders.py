@@ -1,0 +1,145 @@
+"""Card builders: a template from templates/, filled with stored values and checked against the card rules (06 §5).
+
+Templates mark values as ${name}. Values that came from a person or from Microsoft 365 may only fill plain-text
+slots (a TextRun's text, an input's value) or button data, never a field that Teams renders as markdown, so they
+can't add links, images or formatting. `render` enforces this, and `check` refuses anything outside the rules.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from functools import cache
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlsplit
+
+from m365_assistant.text import Language
+
+TEMPLATES = Path(__file__).parent / "templates"
+VERSION = "1.5"
+MAX_ACTIONS = 4
+MAX_BYTES = 28_000  # Teams' limit is about 28 KB per message, card included
+MAX_TYPED_CHARS = 500  # the most text the Phase 0 test card shows back
+
+ELEMENTS = frozenset(
+    {"TextBlock", "RichTextBlock", "TextRun", "FactSet", "Container", "ColumnSet", "Column", "ActionSet", "Input.Text"}
+)
+ACTIONS = frozenset({"Action.Execute", "Action.OpenUrl"})
+VERBS = frozenset({"help", "testCard.update", "testCard.finish"})
+# Action.OpenUrl may only point at these hosts. Phase 2 adds the Microsoft 365 hosts that Graph metadata links to.
+LINK_HOSTS: frozenset[str] = frozenset()
+# Fields that load an image, which no card does (06 §5: no image is loaded from content).
+IMAGE_FIELDS = frozenset({"backgroundImage", "iconUrl", "url"})
+# Fields Teams displays, which render markdown unless they belong to a plain-text slot.
+SHOWN_FIELDS = frozenset({"text", "title", "value", "label", "placeholder", "errorMessage", "fallbackText", "altText"})
+PLAIN_SLOTS = frozenset({("TextRun", "text"), ("Input.Text", "value")})
+
+_PLACEHOLDER = re.compile(r"\$\{([a-z_]+)\}")
+
+type Card = dict[str, Any]
+
+
+class CardError(ValueError):
+    """A card breaks the card rules, or a template and its values don't match."""
+
+
+@cache
+def _template(name: str) -> str:
+    return (TEMPLATES / f"{name}.json").read_text(encoding="utf-8")
+
+
+def fill(name: str, **values: Any) -> Card:
+    """The named template, filled with `values` and checked."""
+    return render(json.loads(_template(name)), values, name=name)
+
+
+def render(template: Card, values: dict[str, Any], *, name: str = "card") -> Card:
+    """Replace every ${placeholder}. A string that is only a placeholder takes the value as it is (any JSON type);
+    inside a longer string the value is inserted as text. A missing or unused value is an error."""
+    used: set[str] = set()
+
+    def value(key: str, where: tuple[str, str], in_data: bool) -> Any:
+        if key not in values:
+            raise CardError(f"Template {name} needs a value for {key}.")
+        if not in_data and where[1] in SHOWN_FIELDS and where not in PLAIN_SLOTS:
+            raise CardError(f"Template {name}: ${{{key}}} is in {where[0]}.{where[1]}, which renders markdown.")
+        used.add(key)
+        return values[key]
+
+    def walk(node: Any, where: tuple[str, str], in_data: bool) -> Any:
+        if isinstance(node, str):
+            whole = _PLACEHOLDER.fullmatch(node)
+            if whole:
+                return value(whole[1], where, in_data)
+            return _PLACEHOLDER.sub(lambda match: str(value(match[1], where, in_data)), node)
+        if isinstance(node, list):
+            return [walk(item, where, in_data) for item in node]
+        if isinstance(node, dict):
+            kind = node.get("type", where[0])
+            return {key: walk(item, (kind, key), in_data or key == "data") for key, item in node.items()}
+        return node
+
+    card = walk(template, ("AdaptiveCard", ""), False)
+    if unused := set(values) - used:
+        raise CardError(f"Template {name} has no placeholder for {', '.join(sorted(unused))}.")
+    check(card)
+    return card
+
+
+def check(card: Card) -> None:
+    """Refuse a card that breaks the card rules (06 §5)."""
+    if card.get("type") != "AdaptiveCard" or card.get("version") != VERSION:
+        raise CardError(f"A card must be an AdaptiveCard, version {VERSION}.")
+    if len(card.get("actions", [])) > MAX_ACTIONS:
+        raise CardError(f"A card has at most {MAX_ACTIONS} actions.")
+    size = len(json.dumps(card, ensure_ascii=False).encode("utf-8"))
+    if size > MAX_BYTES:
+        raise CardError(f"The card is {size:,} bytes, over the {MAX_BYTES:,} byte limit.")
+    for key in ("body", "actions"):
+        for node in _objects(card.get(key, [])):
+            _check_object(node)
+
+
+def _objects(node: Any) -> list[dict[str, Any]]:
+    """Every object in a card's body or actions, except button data, which is never displayed."""
+    if isinstance(node, list):
+        return [found for item in node for found in _objects(item)]
+    if isinstance(node, dict):
+        return [node] + [found for key, item in node.items() if key != "data" for found in _objects(item)]
+    return []
+
+
+def _check_object(node: dict[str, Any]) -> None:
+    kind = node.get("type")
+    if kind is None:  # facts, choices and other typeless parts
+        return
+    if kind not in ELEMENTS | ACTIONS:
+        raise CardError(f"Cards may not use {kind}.")
+    if kind == "Action.Execute" and node.get("verb") not in VERBS:
+        raise CardError(f"Unknown verb {node.get('verb')!r}.")
+    if kind == "Action.OpenUrl":
+        parts = urlsplit(str(node.get("url", "")))
+        if parts.scheme != "https" or parts.hostname not in LINK_HOSTS:
+            raise CardError("Action.OpenUrl may only open an allow-listed https link.")
+    elif image := IMAGE_FIELDS & node.keys():
+        raise CardError(f"Cards may not load images ({', '.join(sorted(image))}).")
+
+
+# -- the Phase 0 cards ------------------------------------------------------------------------------------------
+
+
+def help_card(language: Language) -> Card:
+    """What the assistant can do, with example requests (06 §8). Its language button swaps it in place."""
+    return fill(f"help.{language}")
+
+
+def test_card(typed: str = "", updates: int = 0) -> Card:
+    """A card that updates in place, to rehearse the approval-card round trip (06 §4) in the Playground."""
+    typed = typed[:MAX_TYPED_CHARS]
+    return fill("test", shown=typed or "–", typed=typed, updates=updates, count=str(updates))
+
+
+def test_card_done(updates: int) -> Card:
+    """The finished test card: no buttons, so it can't be clicked twice, like a sent approval."""
+    return fill("test-done", count=str(updates))

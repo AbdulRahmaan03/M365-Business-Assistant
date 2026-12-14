@@ -1,0 +1,48 @@
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.pfx
+*.key
+*.crt
+
+# Token caches and runtime state
+runtime/
+*.token-cache*
+msal_cache*
+
+# Real company data never goes into git
+data/real/
+# Generated DemoCo data (rebuild with: python -m synthetic.generate)
+data/synthetic/
+exports/
+backups/
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+build/
+dist/
+*.egg-info/
+
+# Node (Agents Playground and other tooling)
+node_modules/
+
+# Logs
+*.log
+logs/
+
+# Editors and OS
+.vscode/
+.claude/
+.idea/
+Thumbs.db
+.DS_Store

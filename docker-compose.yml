@@ -1,0 +1,29 @@
+# PostgreSQL + pgvector for the M365 Business Assistant pilot, on this PC.
+# Only reachable from this machine. Upgrade deliberately: change the tag and digest together,
+# then run `docker compose pull db` and `docker compose up -d db`.
+name: m365-assistant
+
+services:
+  db:
+    image: pgvector/pgvector:1.0.0-pg18@sha256:63e9cea029fb69c2afb405eadc3e39e40d0619028d7745d203c04fd3352d3f2d
+    container_name: m365-assistant-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: assistant
+      POSTGRES_USER: assistant_owner
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (python scripts/new_env.py)}
+      TZ: Asia/Dubai
+      PGTZ: Asia/Dubai
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # PostgreSQL 18+ images keep their data under /var/lib/postgresql/<version>.
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U assistant_owner -d assistant"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+volumes:
+  pgdata:

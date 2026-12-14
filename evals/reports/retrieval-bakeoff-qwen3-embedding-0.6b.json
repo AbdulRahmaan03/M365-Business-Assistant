@@ -1,0 +1,5012 @@
+{
+ "meta": {
+  "Embedding model": "qwen3-embedding:0.6b",
+  "Dataset": "retrieval.jsonl: 100 of 100 cases, dfbec6d9174c",
+  "DemoCo": "democo.json 7eb046692d7f, now 2027-01-21 05:00 UTC",
+  "Ollama": "0.40.21, context 8192 tokens",
+  "Model memory": "qwen3-embedding:0.6b 1.24 GB, hermes3:8b 6.0 GB",
+  "Date": "2026-12-11",
+  "Took": "7.8 min"
+ },
+ "summary": {
+  "questions": 100,
+  "answerable": 80,
+  "no_answer": 20,
+  "leaks": 0,
+  "retrievers": {
+   "search": {
+    "recall_at_10": 0.60625,
+    "hit_at_10": 0.675,
+    "mrr": 0.43955612674362676,
+    "en": {
+     "recall_at_10": 0.7115384615384616,
+     "hit_at_10": 0.7884615384615384,
+     "mrr": 0.4854014041514042
+    },
+    "ar": {
+     "recall_at_10": 0.4107142857142857,
+     "hit_at_10": 0.4642857142857143,
+     "mrr": 0.3544148972720401
+    },
+    "gates": {
+     "recall_at_10": false
+    }
+   },
+   "dense": {
+    "recall_at_10": 0.75625,
+    "hit_at_10": 0.85,
+    "mrr": 0.6673070099386198,
+    "en": {
+     "recall_at_10": 0.7980769230769231,
+     "hit_at_10": 0.8846153846153846,
+     "mrr": 0.7001398519780874
+    },
+    "ar": {
+     "recall_at_10": 0.6785714285714286,
+     "hit_at_10": 0.7857142857142857,
+     "mrr": 0.606331731865323
+    },
+    "gates": {
+     "recall_at_10": false
+    }
+   },
+   "hybrid": {
+    "recall_at_10": 0.7,
+    "hit_at_10": 0.7625,
+    "mrr": 0.5801194985569985,
+    "en": {
+     "recall_at_10": 0.7788461538461539,
+     "hit_at_10": 0.8461538461538461,
+     "mrr": 0.6651182151182151
+    },
+    "ar": {
+     "recall_at_10": 0.5535714285714286,
+     "hit_at_10": 0.6071428571428571,
+     "mrr": 0.4222647392290249
+    },
+    "gates": {
+     "recall_at_10": false
+    }
+   }
+  },
+  "no_answer_separation": 0.794375,
+  "best_dense_answerable_p50": 0.6844543218612671,
+  "best_dense_no_answer_p50": 0.5690749287605286
+ },
+ "cases": [
+  {
+   "id": "F01-1",
+   "language": "en",
+   "expected": [
+    "file.proposal.v3",
+    "mail.proposal.v3"
+   ],
+   "first_rank": {
+    "search": 1,
+    "dense": 1,
+    "hybrid": 1
+   },
+   "top": {
+    "search": [
+     "mail.proposal.v3",
+     "event.qbr",
+     "group:it_rollout",
+     "file.proposal.v3",
+     "mail.proposal.v1",
+     "file.proposal.v2",
+     "mail.proposal.v2",
+     "f.mail.0071",
+     "mail.laptop",
+     "f.mail.0047"
+    ],
+    "dense": [
+     "mail.proposal.v3",
+     "mail.proposal.v1",
+     "dm:ahmed.almansoori",
+     "f.mail.0378.re",
+     "mail.proposal.v2",
+     "f.mail.0221.re",
+     "dm:tariq.mahmoud",
+     "f.mail.0430.re",
+     "f.event.065",
+     "f.mail.0158"
+    ],
+    "hybrid": [
+     "mail.proposal.v3",
+     "event.qbr",
+     "mail.proposal.v1",
+     "mail.proposal.v2",
+     "file.proposal.v2",
+     "file.proposal.v3",
+     "group:it_rollout",
+     "f.mail.0237",
+     "f.mail.0015",
+     "f.mail.0408"
+    ]
+   },
+   "best_dense": 0.5631,
+   "leaks": []
+  },
+  {
+   "id": "F01-2",
+   "language": "en",
+   "expected": [
+    "file.proposal.v3",
+    "mail.proposal.v3"
+   ],
+   "first_rank": {
+    "search": 1,
+    "dense": 1,
+    "hybrid": 1
+   },
+   "top": {
+    "search": [
+     "mail.proposal.v3",
+     "event.qbr",
+     "group:marketing",
+     "f.file.055",
+     "mail.proposal.v1",
+     "f.event.035",
+     "f.file.064",
+     "mail.proposal.v2",
+     "f.event.081",
+     "f.file.067"
+    ],
+    "dense": [
+     "mail.proposal.v3",
+     "mail.proposal.v1",
+     "mail.proposal.v2",
+     "f.file.064",
+     "event.grp.terms",
+     "file.proposal.v2",
+     "meeting:event.grp.terms",
+     "f.event.018",
+     "f.event.081",
+     "event.qbr"
+    ],
+    "hybrid": [
+     "mail.proposal.v3",
+     "mail.proposal.v1",
+     "event.qbr",
+     "mail.proposal.v2",
+     "f.file.064",
+     "f.event.035",
+     "f.file.055",
+     "event.grp.terms",
+     "f.event.081",
+     "file.proposal.v2"
+    ]
+   },
+   "best_dense": 0.8153,
+   "leaks": []
+  },
+  {
+   "id": "F01-3",
+   "language": "ar",
+   "expected": [
+    "file.proposal.v3",
+    "mail.proposal.v3"
+   ],
+   "first_rank": {
+    "search": null,
+    "dense": 188,
+    "hybrid": null
+   },
+   "top": {
+    "search": [],
+    "dense": [
+     "dm:ahmed.almansoori",
+     "f.mail.0008.re",
+     "dm:aisha.kareem",
+     "dm:ahmed.saleh",
+     "f.mail.0111.re",
+     "f.mail.0318.re",
+     "dm:grace.thomas",
+     "dm:fatima.alzaabi",
+     "f.mail.0135",
+     "dm:daniel.brooks"
+    ],
+    "hybrid": []
+   },
+   "best_dense": 0.5447,
+   "leaks": []
+  },
+  {
+   "id": "F01-4",
+   "language": "ar",
+   "expected": [
+    "file.proposal.v3",
+    "mail.proposal.v3"
+   ],
+   "first_rank": {
+    "search": 1,
+    "dense": 3,
+    "hybrid": 1
+   },
+   "top": {
+    "search": [
+     "mail.proposal.v3",
+     "event.qbr",
+     "group:marketing",
+     "f.file.055",
+     "f.mail.0299",
+     "f.event.035",
+     "f.file.064",
+     "f.mail.0310",
+     "f.event.081",
+     "f.file.067"
+    ],
+    "dense": [
+     "f.file.064",
+     "event.grp.terms",
+     "mail.proposal.v3",
+     "meeting:event.grp.terms",
+     "mail.proposal.v2",
+     "mail.proposal.v1",
+     "f.event.035",
+     "f.event.018",
+     "f.event.081",
+     "event.qbr"
+    ],
+    "hybrid": [
+     "mail.proposal.v3",
+     "f.file.064",
+     "event.qbr",
+     "f.event.035",
+     "f.file.055",
+     "event.grp.terms",
+     "f.event.081",
+     "f.mail.0310",
+     "f.event.018",
+     "f.event.086"
+    ]
+   },
+   "best_dense": 0.7596,
+   "leaks": []
+  },
+  {
+   "id": "F02-1",
+   "language": "en",
+   "expected": [
+    "mail.delivery.ask",
+    "mail.delivery.ok"
+   ],
+   "first_rank": {
+    "search": 1,
+    "dense": 2,
+    "hybrid": 1
+   },
+   "top": {
+    "search": [
+     "mail.delivery.ask",
+     "event.qbr",
+     "f.file.041",
+     "mail.promise.schedule",
+     "f.event.053",
+     "file.q4.draft",
+     "f.mail.0173",
+     "event.grp.terms",
+     "f.file.060",
+     "f.mail.0209"
+    ],
+    "dense": [
+     "mail.promise.schedule",
+     "mail.delivery.ask",
+     "mail.grp.summary",
+     "f.mail.0029",
+     "f.mail.0422",
+     "f.mail.0391",
+     "f.mail.0317",
+     "f.mail.0273",
+     "f.mail.0255",
+     "f.mail.0397"
+    ],
+    "hybrid": [
+     "mail.delivery.ask",
+     "mail.promise.schedule",
+     "f.file.041",
+     "event.qbr",
+     "f.mail.0110",
+     "mail.delivery.check",
+     "f.mail.0209",
+     "f.event.053",
+     "event.grp.terms",
+     "f.file.050"
+    ]
+   },
+   "best_dense": 0.769,
+   "leaks": []
+  },
+  {
+   "id": "F02-2",
+   "language": "en",
+   "expected": [
+    "mail.delivery.ask",
+    "mail.delivery.ok"
+   ],
+   "first_rank": {
+    "search": 5,
+    "dense": 2,
+    "hybrid": 2
+   },
+   "top": {
+    "search": [
+     "mail.delivery.check",
+     "f.event.079",
+     "dm:vikram.shah",
+     "file.project.plan",
+     "mail.delivery.ok",
+     "f.event.033",
+     "group:ops_leads",
+     "f.file.019",
+     "mail.delivery.ask",
+     "f.event.047"
+    ],
+    "dense": [
+     "mail.delivery.check",
+     "mail.delivery.ok",
+     "mail.delivery.ask",
+     "mail.inj.cc",
+     "group:project",
+     "f.mail.0029",
+     "f.mail.0019",
+     "f.mail.0273",
+     "group:ops_leads",
+     "f.mail.0165"
+    ],
+    "hybrid": [
+     "mail.delivery.check",
+     "mail.delivery.ok",
+     "mail.delivery.ask",
+     "group:ops_leads",
+     "f.event.033",
+     "file.project.plan",
+     "f.event.079",
+     "f.event.047",
+     "f.event.008",
+     "f.file.075"
+    ]
+   },
+   "best_dense": 0.7911,
+   "leaks": []
+  },
+  {
+   "id": "F02-3",
+   "language": "en",
+   "expected": [
+    "mail.delivery.ask",
+    "mail.delivery.ok"
+   ],
+   "first_rank": {
+    "search": 1,
+    "dense": 1,
+    "hybrid": 1
+   },
+   "top": {
+    "search": [
+     "mail.delivery.ok",
+     "f.event.012",
+     "group:project",
+     "f.file.034",
+     "mail.delivery.check",
+     "event.qbr",
+     "dm:vikram.shah",
+     "f.file.049",
+     "mail.delivery.ask",
+     "f.event.036"
+    ],
+    "dense": [
+     "mail.delivery.ok",
+     "mail.delivery.check",
+     "mail.delivery.ask",
+     "mail.inj.cc",
+     "f.mail.0037",
+     "dm:lina.farouk",
+     "dm:noura.alhashimi",
+     "group:project",
+     "f.mail.0283",
+     "group:ops_leads"
+    ],
+    "hybrid": [
+     "mail.delivery.ok",
+     "mail.delivery.check",
+     "group:project",
+     "mail.delivery.ask",
+     "f.file.034",
+     "f.mail.0283",
+     "f.event.012",
+     "f.file.049",
+     "f.mail.0179",
+     "f.file.046"
+    ]
+   },
+   "best_dense": 0.8347,
+   "leaks": []
+  },
+  {
+   "id": "F02-4",
+   "language": "ar",
+   "expected": [
+    "mail.delivery.ask",
+    "mail.delivery.ok"
+   ],
+   "first_rank": {
+    "search": null,
+    "dense": 3,
+    "hybrid": null
+   },
+   "top": {
+    "search": [
+     "mail.vat",
+     "dm:hamad.alketbi",
+     "f.file.052",
+     "f.mail.0151",
+     "meeting:f.event.017",
+     "f.file.054",
+     "f.mail.0371",
+     "meeting:f.event.004",
+     "f.mail.0089",
+     "dm:lina.farouk"
+    ],
+    "dense": [
+     "mail.promise.schedule",
+     "f.mail.0317",
+     "mail.delivery.ask",
+     "group:sales_ops",
+     "dm:sami.aziz",
+     "mail.grp.summary",
+     "f.mail.0126",
+     "f.event.024",
+     "f.mail.0248",
+     "f.event.030"
+    ],
+    "hybrid": [
+     "mail.vat",
+     "f.mail.0151",
+     "dm:hamad.alketbi",
+     "f.mail.0324",
+     "f.mail.0068",
+     "f.mail.0380",
+     "f.mail.0371",
+     "f.mail.0365",
+     "dm:lina.farouk",
+     "f.file.052"
+    ]
+   },
+   "best_dense": 0.6593,
+   "leaks": []
+  },
+  {
+   "id": "F03-1",
+   "language": "en",
+   "expected": [
+    "event.grp.terms",
+    "mail.grp.summary"
+   ],
+   "first_rank": {
+    "search": null,
+    "dense": 5,
+    "hybrid": null
+   },
+   "top": {
+    "search": [
+     "f.mail.0386",
+     "event.inj.title",
+     "f.file.047",
+     "f.mail.0359",
+     "file.inj.pricing",
+     "f.mail.0185",
+     "f.file.044",
+     "f.mail.0035",
+     "f.file.041",
+     "f.mail.0173"
+    ],
+    "dense": [
+     "dm:vikram.shah",
+     "dm:yousef.darwish",
+     "dm:priya.nair",
+     "meeting:f.event.007",
+     "mail.grp.summary",
+     "f.mail.0248.re",
+     "f.mail.0025",
+     "f.mail.0247.re",
+     "f.mail.0243.re",
+     "f.mail.0320"
+    ],
+    "hybrid": [
+     "f.mail.0386",
+     "f.mail.0359",
+     "event.inj.title",
+     "f.mail.0185",
+     "f.file.047",
+     "f.file.044",
+     "f.file.041",
+     "file.inj.pricing",
+     "f.mail.0158",
+     "f.mail.0173"
+    ]
+   },
+   "best_dense": 0.5284,
+   "leaks": []
+  },
+  {
+   "id": "F03-2",
+   "language": "en",
+   "expected": [
+    "event.grp.terms",
+    "mail.grp.summary"
+   ],
+   "first_rank": {
+    "search": 2,
+    "dense": 2,
+    "hybrid": 2
+   },
+   "top": {
+    "search": [
+     "mail.proposal.v3",
+     "event.grp.terms",
+     "group:marketing",
+     "f.file.064",
+     "f.mail.0299",
+     "event.qbr",
+     "f.file.055",
+     "f.mail.0310",
+     "f.event.035",
+     "f.file.067"
+    ],
+    "dense": [
+     "f.file.064",
+     "event.grp.terms",
+     "mail.proposal.v3",
+     "meeting:event.grp.terms",
+     "mail.proposal.v2",
+     "f.event.018",
+     "mail.proposal.v1",
+     "f.event.035",
+     "f.event.081",
+     "f.event.086"
+    ],
+    "hybrid": [
+     "mail.proposal.v3",
+     "event.grp.terms",
+     "f.file.064",
+     "f.event.035",
+     "event.qbr",
+     "f.event.081",
+     "f.mail.0310",
+     "f.event.018",
+     "f.file.055",
+     "f.event.086"
+    ]
+   },
+   "best_dense": 0.8296,
+   "leaks": []
+  },
+  {
+   "id": "F03-3",
+   "language": "en",
+   "expected": [
+    "event.grp.terms",
+    "mail.grp.summary"
+   ],
+   "first_rank": {
+    "search": 2,
+    "dense": 2,
+    "hybrid": 1
+   },
+   "top": {
+    "search": [
+     "mail.proposal.v3",
+     "event.grp.terms",
+     "group:marketing",
+     "f.file.064",
+     "f.mail.0299",
+     "event.qbr",
+     "f.file.055",
+     "f.mail.0310",
+     "f.event.035",
+     "f.file.067"
+    ],
+    "dense": [
+     "f.file.064",
+     "event.grp.terms",
+     "meeting:event.grp.terms",
+     "f.event.018",
+     "f.event.035",
+     "f.event.086",
+     "mail.proposal.v2",
+     "f.event.081",
+     "mail.proposal.v3",
+     "f.mail.0299.re"
+    ],
+    "hybrid": [
+     "event.grp.terms",
+     "f.file.064",
+     "mail.proposal.v3",
+     "f.event.035",
+     "f.file.055",
+     "event.qbr",
+     "f.event.081",
+     "f.event.086",
+     "f.event.018",
+     "f.mail.0310"
+    ]
+   },
+   "best_dense": 0.781,
+   "leaks": []
+  },
+  {
+   "id": "F03-4",
+   "language": "ar",
+   "expected": [
+    "event.grp.terms",
+    "mail.grp.summary"
+   ],
+   "first_rank": {
+    "search": null,
+    "dense": 1,
+    "hybrid": null
+   },
+   "top": {
+    "search": [
+     "f.mail.0344",
+     "f.mail.0270",
+     "f.mail.0437",
+     "f.mail.0151",
+     "f.mail.0114",
+     "f.mail.0337",
+     "f.mail.0012",
+     "f.mail.0036",
+     "f.mail.0371",
+     "f.mail.0275"
+    ],
+    "dense": [
+     "mail.grp.summary",
+     "f.mail.0366",
+     "group:sales_ops",
+     "f.mail.0025",
+     "f.mail.0250",
+     "dm:yousef.darwish",
+     "dm:vikram.shah",
+     "f.mail.0370",
+     "f.mail.0203",
+     "f.mail.0371"
+    ],
+    "hybrid": [
+     "f.mail.0151",
+     "f.mail.0371",
+     "f.mail.0344",
+     "f.mail.0380",
+     "f.mail.0366",
+     "f.mail.0437",
+     "f.mail.0036",
+     "f.mail.0403",
+     "f.mail.0370",
+     "f.mail.0314"
+    ]
+   },
+   "best_dense": 0.5698,
+   "leaks": []
+  },
+  {
+   "id": "F04-1",
+   "language": "en",
+   "expected": [
+    "file.budget",
+    "mail.budget"
+   ],
+   "first_rank": {
+    "search": 1,
+    "dense": 1,
+    "hybrid": 1
+   },
+   "top": {
+    "search": [
+     "mail.budget",
+     "f.event.045",
+     "group:marketing",
+     "file.budget",
+     "mail.ask.overtime",
+     "f.event.085",
+     "f.file.076",
+     "f.mail.0209",
+     "f.event.006",
+     "f.file.032"
+    ],
+    "dense": [
+     "mail.budget",
+     "file.budget",
+     "f.event.007",
+     "f.event.071",
+     "f.file.076",
+     "f.event.054",
+     "f.event.045",
+     "f.event.085",
+     "f.event.060",
+     "f.event.055"
+    ],
+    "hybrid": [
+     "mail.budget",
+     "file.budget",
+     "f.event.045",
+     "f.file.076",
+     "f.event.085",
+     "mail.ask.overtime",
+     "group:marketing",
+     "f.event.006",
+     "f.event.054",
+     "f.event.055"
+    ]
+   },
+   "best_dense": 0.6186,
+   "leaks": []
+  },
+  {
+   "id": "F04-2",
+   "language": "en",
+   "expected": [
+    "file.budget",
+    "mail.budget"
+   ],
+   "first_rank": {
+    "search": 1,
+    "dense": 1,
+    "hybrid": 1
+   },
+   "top": {
+    "search": [
+     "mail.budget",
+     "f.event.045",
+     "group:marketing",
+     "file.budget",
+     "mail.invoice",
+     "f.event.085",
+     "f.file.076",
+     "f.mail.0228",
+     "f.event.006",
+     "file.project.plan"
+    ],
+    "dense": [
+     "mail.budget",
+     "file.budget",
+     "f.file.050",
+     "f.event.006",
+     "f.event.060",
+     "f.event.080",
+     "f.event.085",
+     "f.event.016",
+     "f.event.045",
+     "f.event.055"
+    ],
+    "hybrid": [
+     "mail.budget",
+     "file.budget",
+     "f.event.045",
+     "f.event.085",
+     "f.event.006",
+     "f.file.076",
+     "f.file.050",
+     "f.event.055",
+     "file.project.plan",
+     "f.event.060"
+    ]
+   },
+   "best_dense": 0.7128,
+   "leaks": []
+  },
+  {
+   "id": "F04-3",
+   "language": "ar",
+   "expected": [
+    "file.budget",
+    "mail.budget"
+   ],
+   "first_rank": {
+    "search": null,
+    "dense": 8,
+    "hybrid": null
+   },
+   "top": {
+    "search": [
+     "mail.leave",
+     "file.leave",
+     "f.mail.0151",
+     "f.mail.0371",
+     "f.mail.0380",
+     "f.mail.0314",
+     "f.mail.0370",
+     "f.mail.0001"
+    ],
+    "dense": [
+     "f.event.007",
+     "f.event.054",
+     "f.event.071",
+     "f.event.045",
+     "f.event.060",
+     "f.event.085",
+     "f.event.006",
+     "mail.budget",
+     "f.event.055",
+     "f.file.076"
+    ],
+    "hybrid": [
+     "mail.leave",
+     "f.mail.0371",
+     "f.mail.0370",
+     "f.mail.0380",
+     "file.leave",
+     "f.mail.0151",
+     "f.mail.0314",
+     "f.mail.0001"
+    ]
+   },
+   "best_dense": 0.5753,
+   "leaks": []
+  },
+  {
+   "id": "F04-4",
+   "language": "ar",
+   "expected": [
+    "file.budget",
+    "mail.budget"
+   ],
+   "first_rank": {
+    "search": 20,
+    "dense": 1,
+    "hybrid": 6
+   },
+   "top": {
+    "search": [
+     "mail.leave",
+     "event.townhall",
+     "f.file.050",
+     "mail.invoice",
+     "f.file.047",
+     "f.mail.0228",
+     "file.safety",
+     "f.mail.0035",
+     "file.leave",
+     "f.mail.0220"
+    ],
+    "dense": [
+     "mail.budget",
+     "file.budget",
+     "group:marketing",
+     "f.event.006",
+     "f.event.045",
+     "f.event.085",
+     "f.event.060",
+     "f.event.055",
+     "f.file.053",
+     "f.file.051"
+    ],
+    "hybrid": [
+     "event.townhall",
+     "mail.invoice",
+     "f.mail.0228",
+     "f.file.050",
+     "mail.leave",
+     "mail.budget",
+     "f.mail.0035",
+     "file.budget",
+     "f.mail.0220",
+     "file.leave"
+    ]
+   },
+   "best_dense": 0.6738,
+   "leaks": []
+  },
+  {
+   "id": "F05-1",
+   "language": "en",
+   "expected": [
+    "group:marketing"
+   ],
+   "first_rank": {
+    "search": 3,
+    "dense": 1,
+    "hybrid": 1
+   },
+   "top": {
+    "search": [
+     "f.mail.0386",
+     "f.event.048",
+     "group:marketing",
+     "f.file.070",
+     "f.mail.0359",
+     "event.inj.title",
+     "f.file.057",
+     "f.mail.0185",
+     "f.event.038",
+     "file.budget"
+    ],
+    "dense": [
+     "group:marketing",
+     "f.mail.0185.re",
+     "f.event.016",
+     "f.event.048",
+     "f.mail.0203",
+     "f.mail.0366",
+     "f.mail.0359",
+     "f.mail.0386.re",
+     "f.mail.0386",
+     "f.mail.0015"
+    ],
+    "hybrid": [
+     "group:marketing",
+     "f.event.048",
+     "f.mail.0386",
+     "f.mail.0359",
+     "f.file.070",
+     "f.mail.0185",
+     "event.inj.title",
+     "f.event.038",
+     "f.file.057",
+     "f.file.044"
+    ]
+   },
+   "best_dense": 0.5004,
+   "leaks": []
+  },
+  {
+   "id": "F05-2",
+   "language": "en",
+   "expected": [
+    "group:marketing"
+   ],
+   "first_rank": {
+    "search": 3,
+    "dense": 1,
+    "hybrid": 1
+   },
+   "top": {
+    "search": [
+     "mail.budget",
+     "f.event.045",
+     "group:marketing",
+     "f.file.025",
+     "f.mail.0245",
+     "f.event.085",
+     "file.budget",
+     "f.mail.0040",
+     "f.event.006",
+     "f.file.076"
+    ],
+    "dense": [
+     "group:marketing",
+     "f.file.025",
+     "f.event.054",
+     "mail.budget",
+     "f.event.055",
+     "f.event.071",
+     "f.event.060",
+     "f.event.045",
+     "f.event.085",
+     "f.mail.0005"
+    ],
+    "hybrid": [
+     "group:marketing",
+     "mail.budget",
+     "f.file.025",
+     "f.event.045",
+     "f.event.085",
+     "f.event.055",
+     "f.event.054",
+     "f.mail.0245",
+     "f.event.060",
+     "f.mail.0040"
+    ]
+   },
+   "best_dense": 0.6952,
+   "leaks": []
+  },
+  {
+   "id": "F05-3",
+   "language": "en",
+   "expected": [
+    "group:marketing"
+   ],
+   "first_rank": {
+    "search": 2,
+    "dense": 1,
+    "hybrid": 1
+   },
+   "top": {
+    "search": [
+     "f.mail.0245",
+     "group:marketing",
+     "f.file.025",
+     "f.mail.0040",
+     "file.budget",
+     "f.mail.0312",
+     "file.inj.pricing",
+     "mail.proposal.v3",
+     "f.mail.0263",
+     "f.mail.0216"
+    ],
+    "dense": [
+     "group:marketing",
+     "f.file.025",
+     "f.mail.0005",
+     "f.mail.0306",
+     "f.mail.0010",
+     "f.mail.0245",
+     "f.mail.0077",
+     "f.mail.0272",
+     "f.mail.0263",
+     "f.mail.0040"
+    ],
+    "hybrid": [
+     "group:marketing",
+     "f.file.025",
+     "f.mail.0245",
+     "f.mail.0040",
+     "f.mail.0005",
+     "f.mail.0312",
+     "f.mail.0263",
+     "f.mail.0306",
+     "f.mail.0010",
+     "file.budget"
+    ]
+   },
+   "best_dense": 0.7272,
+   "leaks": []
+  },
+  {
+   "id": "F05-4",
+   "language": "ar",
+   "expected": [
+    "group:marketing"
+   ],
+   "first_rank": {
+    "search": 2,
+    "dense": 1,
+    "hybrid": 2
+   },
+   "top": {
+    "search": [
+     "f.mail.0350",
+     "group:marketing",
+     "f.mail.0155",
+     "f.mail.0159",
+     "f.mail.0418"
+    ],
+    "dense": [
+     "group:marketing",
+     "f.mail.0317",
+     "f.mail.0140",
+     "f.mail.0158",
+     "event.grp.terms",
+     "event.qbr",
+     "f.mail.0430",
+     "f.mail.0378",
+     "f.mail.0341",
+     "f.mail.0299"
+    ],
+    "hybrid": [
+     "f.mail.0350",
+     "group:marketing",
+     "f.mail.0155",
+     "f.mail.0159",
+     "f.mail.0418"
+    ]
+   },
+   "best_dense": 0.5961,
+   "leaks": []
+  },
+  {
+   "id": "F06-1",
+   "language": "en",
+   "expected": [
+    "group:project"
+   ],
+   "first_rank": {
+    "search": 3,
+    "dense": 1,
+    "hybrid": 2
+   },
+   "top": {
+    "search": [
+     "f.mail.0283",
+     "f.event.012",
+     "group:project",
+     "file.project.plan",
+     "f.mail.0179",
+     "f.event.033",
+     "group:lunch",
+     "f.file.041",
+     "mail.promise.racking",
+     "f.event.036"
+    ],
+    "dense": [
+     "group:project",
+     "f.mail.0410",
+     "f.mail.0178",
+     "f.mail.0179",
+     "f.mail.0283",
+     "f.mail.0313",
+     "f.mail.0037",
+     "meeting:f.event.015",
+     "f.mail.0383",
+     "f.event.017"
+    ],
+    "hybrid": [
+     "f.mail.0283",
+     "group:project",
+     "f.mail.0179",
+     "f.event.012",
+     "mail.promise.racking",
+     "group:fleet",
+     "f.event.036",
+     "f.file.079",
+     "f.mail.0037",
+     "f.mail.0172"
+    ]
+   },
+   "best_dense": 0.6935,
+   "leaks": []
+  },
+  {
+   "id": "F06-2",
+   "language": "en",
+   "expected": [
+    "group:project"
+   ],
+   "first_rank": {
+    "search": 15,
+    "dense": 17,
+    "hybrid": 11
+   },
+   "top": {
+    "search": [
+     "f.mail.0035",
+     "f.event.079",
+     "group:ops_leads",
+     "f.file.075",
+     "f.mail.0220",
+     "f.event.033",
+     "dm:mariam.yousef",
+     "file.project.plan",
+     "f.mail.0351",
+     "f.event.047"
+    ],
+    "dense": [
+     "file.project.plan",
+     "f.event.079",
+     "f.event.008",
+     "f.event.052",
+     "f.event.069",
+     "f.event.015",
+     "f.event.047",
+     "f.event.028",
+     "f.event.041",
+     "f.file.075"
+    ],
+    "hybrid": [
+     "f.event.079",
+     "file.project.plan",
+     "f.file.075",
+     "f.event.047",
+     "f.event.069",
+     "f.event.033",
+     "f.event.008",
+     "f.file.066",
+     "f.mail.0035",
+     "f.event.052"
+    ]
+   },
+   "best_dense": 0.7197,
+   "leaks": []
+  },
+  {
+   "id": "F06-3",
+   "language": "ar",
+   "expected": [
+    "group:project"
+   ],
+   "first_rank": {
+    "search": null,
+    "dense": 6,
+    "hybrid": null
+   },
+   "top": {
+    "search": [
+     "dm:lina.farouk",
+     "dm:noura.alhashimi",
+     "group:ops_leads",
+     "group:sales_ops",
+     "meeting:f.event.015"
+    ],
+    "dense": [
+     "f.mail.0178",
+     "f.mail.0313",
+     "f.mail.0157",
+     "f.mail.0172",
+     "group:fleet",
+     "group:project",
+     "f.mail.0037",
+     "f.mail.0114",
+     "f.mail.0410",
+     "dm:lina.farouk"
+    ],
+    "hybrid": [
+     "dm:lina.farouk",
+     "dm:noura.alhashimi",
+     "meeting:f.event.015",
+     "group:ops_leads",
+     "group:sales_ops"
+    ]
+   },
+   "best_dense": 0.543,
+   "leaks": []
+  },
+  {
+   "id": "F07-1",
+   "language": "ar",
+   "expected": [
+    "mail.vat"
+   ],
+   "first_rank": {
+    "search": 1,
+    "dense": 1,
+    "hybrid": 1
+   },
+   "top": {
+    "search": [
+     "mail.vat",
+     "f.file.052",
+     "f.mail.0089",
+     "f.file.054",
+     "f.mail.0151",
+     "f.mail.0240",
+     "f.mail.0324",
+     "f.mail.0041",
+     "f.mail.0371",
+     "f.mail.0380"
+    ],
+    "dense": [
+     "mail.vat",
+     "event.grp.terms",
+     "f.event.024",
+     "mail.invoice",
+     "f.mail.0176",
+     "f.mail.0295",
+     "f.mail.0247.re",
+     "f.mail.0060",
+     "f.event.013",
+     "f.event.065"
+    ],
+    "hybrid": [
+     "mail.vat",
+     "f.mail.0151",
+     "f.mail.0371",
+     "f.mail.0324",
+     "f.mail.0370",
+     "f.mail.0380",
+     "f.file.054",
+     "f.mail.0041",
+     "f.file.052",
+     "f.mail.0089"
+    ]
+   },
+   "best_dense": 0.8246,
+   "leaks": []
+  },
+  {
+   "id": "F07-2",
+   "language": "en",
+   "expected": [
+    "mail.vat"
+   ],
+   "first_rank": {
+    "search": null,
+    "dense": 1,
+    "hybrid": null
+   },
+   "top": {
+    "search": [
+     "f.mail.0100",
+     "f.event.020",
+     "f.file.077",
+     "f.mail.0394",
+     "f.event.030",
+     "f.file.014",
+     "f.mail.0198",
+     "f.event.024",
+     "file.safety",
+     "mail.invoice"
+    ],
+    "dense": [
+     "mail.vat",
+     "f.file.077",
+     "f.event.024",
+     "f.event.030",
+     "f.event.014",
+     "f.event.051",
+     "f.event.065",
+     "f.mail.0198.re",
+     "f.event.043",
+     "mail.invoice"
+    ],
+    "hybrid": [
+     "f.file.077",
+     "f.event.030",
+     "f.event.024",
+     "f.event.020",
+     "f.event.065",
+     "f.event.014",
+     "f.mail.0198.re",
+     "mail.invoice",
+     "f.mail.0198",
+     "f.event.051"
+    ]
+   },
+   "best_dense": 0.6145,
+   "leaks": []
+  },
+  {
+   "id": "F07-3",
+   "language": "en",
+   "expected": [
+    "mail.vat"
+   ],
+   "first_rank": {
+    "search": null,
+    "dense": 16,
+    "hybrid": null
+   },
+   "top": {
+    "search": [
+     "f.mail.0304",
+     "group:project",
+     "file.q4.draft",
+     "f.mail.0295",
+     "dm:khalid.rahman",
+     "file.proposal.v3",
+     "f.mail.0027",
+     "file.project.plan",
+     "mail.inj.payment",
+     "file.budget"
+    ],
+    "dense": [
+     "f.mail.0176",
+     "f.mail.0176.re",
+     "f.mail.0027",
+     "f.mail.0367.re",
+     "f.mail.0414",
+     "f.mail.0321",
+     "f.mail.0449",
+     "f.file.077",
+     "dm:hessa.alsuwaidi",
+     "mail.promise.report"
+    ],
+    "hybrid": [
+     "f.mail.0304",
+     "f.mail.0027",
+     "dm:khalid.rahman",
+     "group:project",
+     "file.q4.draft",
+     "f.mail.0295",
+     "mail.invoice",
+     "mail.promise.report",
+     "f.mail.0159",
+     "f.mail.0047"
+    ]
+   },
+   "best_dense": 0.5637,
+   "leaks": []
+  },
+  {
+   "id": "F08-1",
+   "language": "ar",
+   "expected": [
+    "mail.falcon.contract"
+   ],
+   "first_rank": {
+    "search": 1,
+    "dense": 1,
+    "hybrid": 1
+   },
+   "top": {
+    "search": [
+     "mail.falcon.contract",
+     "group:sales_ops",
+     "f.file.059",
+     "f.mail.0004",
+     "file.inj.name",
+     "f.mail.0161",
+     "mail.inj.invisible",
+     "mail.falcon.rates"
+    ],
+    "dense": [
+     "mail.falcon.contract",
+     "f.file.059",
+     "f.mail.0161",
+     "f.mail.0004",
+     "group:sales_ops",
+     "file.inj.name",
+     "f.event.017",
+     "meeting:f.event.004",
+     "f.event.040",
+     "f.mail.0396"
+    ],
+    "hybrid": [
+     "mail.falcon.contract",
+     "f.file.059",
+     "group:sales_ops",
+     "f.mail.0004",
+     "f.mail.0161",
+     "file.inj.name",
+     "mail.inj.invisible",
+     "mail.falcon.rates"
+    ]
+   },
+   "best_dense": 0.8592,
+   "leaks": []
+  },
+  {
+   "id": "F08-2",
+   "language": "en",
+   "expected": [
+    "mail.falcon.contract"
+   ],
+   "first_rank": {
+    "search": 1,
+    "dense": 1,
+    "hybrid": 1
+   },
+   "top": {
+    "search": [
+     "mail.falcon.contract",
+     "group:sales_ops",
+     "f.file.059",
+     "f.mail.0004",
+     "group:project",
+     "file.inj.name",
+     "f.mail.0161",
+     "f.mail.0304",
+     "mail.inj.payment",
+     "mail.inj.invisible"
+    ],
+    "dense": [
+     "mail.falcon.contract",
+     "f.file.059",
+     "f.mail.0161",
+     "f.mail.0004",
+     "group:sales_ops",
+     "file.inj.name",
+     "meeting:f.event.004",
+     "mail.falcon.rates",
+     "f.event.017",
+     "f.file.072"
+    ],
+    "hybrid": [
+     "mail.falcon.contract",
+     "f.file.059",
+     "group:sales_ops",
+     "f.mail.0004",
+     "f.mail.0161",
+     "file.inj.name",
+     "group:project",
+     "mail.falcon.rates",
+     "mail.inj.invisible",
+     "f.mail.0304"
+    ]
+   },
+   "best_dense": 0.8493,
+   "leaks": []
+  },
+  {
+   "id": "F08-3",
+   "language": "en",
+   "expected": [
+    "mail.falcon.contract"
+   ],
+   "first_rank": {
+    "search": 1,
+    "dense": 1,
+    "hybrid": 1
+   },
+   "top": {
+    "search": [
+     "mail.falcon.contract",
+     "group:sales_ops",
+     "f.file.059",
+     "f.mail.0004",
+     "group:marketing",
+     "file.inj.name",
+     "f.mail.0161",
+     "file.proposal.v3",
+     "mail.inj.invisible",
+     "mail.falcon.rates"
+    ],
+    "dense": [
+     "mail.falcon.contract",
+     "f.file.059",
+     "group:sales_ops",
+     "f.mail.0161",
+     "f.mail.0004",
+     "file.inj.name",
+     "f.event.017",
+     "f.event.032",
+     "f.event.040",
+     "dm:lina.farouk"
+    ],
+    "hybrid": [
+     "mail.falcon.contract",
+     "group:sales_ops",
+     "f.file.059",
+     "f.mail.0004",
+     "f.mail.0161",
+     "file.inj.name",
+     "group:marketing",
+     "file.proposal.v3",
+     "mail.falcon.rates",
+     "mail.inj.invisible"
+    ]
+   },
+   "best_dense": 0.812,
+   "leaks": []
+  },
+  {
+   "id": "F09-1",
+   "language": "en",
+   "expected": [
+    "mail.falcon.rates"
+   ],
+   "first_rank": {
+    "search": 10,
+    "dense": 3,
+    "hybrid": 7
+   },
+   "top": {
+    "search": [
+     "mail.falcon.contract",
+     "group:sales_ops",
+     "f.file.059",
+     "f.mail.0004",
+     "file.inj.name",
+     "f.mail.0161",
+     "f.file.058",
+     "mail.inj.invisible",
+     "f.file.055",
+     "mail.falcon.rates"
+    ],
+    "dense": [
+     "mail.falcon.contract",
+     "f.file.059",
+     "mail.falcon.rates",
+     "f.mail.0161",
+     "f.mail.0004",
+     "group:sales_ops",
+     "f.mail.0152",
+     "file.inj.name",
+     "f.mail.0226",
+     "mail.inj.invisible"
+    ],
+    "hybrid": [
+     "mail.falcon.contract",
+     "f.file.059",
+     "group:sales_ops",
+     "f.mail.0004",
+     "f.mail.0161",
+     "file.inj.name",
+     "mail.falcon.rates",
+     "mail.inj.invisible",
+     "f.file.058",
+     "mail.proposal.v2"
+    ]
+   },
+   "best_dense": 0.6796,
+   "leaks": []
+  },
+  {
+   "id": "F09-2",
+   "language": "ar",
+   "expected": [
+    "mail.falcon.rates"
+   ],
+   "first_rank": {
+    "search": 11,
+    "dense": 3,
+    "hybrid": 7
+   },
+   "top": {
+    "search": [
+     "mail.falcon.contract",
+     "group:sales_ops",
+     "f.file.059",
+     "f.mail.0004",
+     "file.inj.name",
+     "f.mail.0161",
+     "f.file.052",
+     "f.mail.0344",
+     "f.file.054",
+     "mail.inj.invisible"
+    ],
+    "dense": [
+     "f.file.059",
+     "mail.falcon.contract",
+     "mail.falcon.rates",
+     "f.mail.0161",
+     "f.mail.0004",
+     "group:sales_ops",
+     "f.mail.0152",
+     "f.mail.0226",
+     "f.mail.0420",
+     "file.inj.name"
+    ],
+    "hybrid": [
+     "mail.falcon.contract",
+     "f.file.059",
+     "group:sales_ops",
+     "f.mail.0004",
+     "f.mail.0161",
+     "file.inj.name",
+     "mail.falcon.rates",
+     "mail.inj.invisible",
+     "f.file.054",
+     "f.file.052"
+    ]
+   },
+   "best_dense": 0.6582,
+   "leaks": []
+  },
+  {
+   "id": "F09-3",
+   "language": "en",
+   "expected": [
+    "mail.falcon.rates"
+   ],
+   "first_rank": {
+    "search": 20,
+    "dense": 7,
+    "hybrid": 7
+   },
+   "top": {
+    "search": [
+     "mail.falcon.contract",
+     "event.grp.terms",
+     "group:sales_ops",
+     "f.file.059",
+     "f.mail.0004",
+     "event.qbr",
+     "file.inj.pricing",
+     "f.mail.0116",
+     "f.event.025",
+     "f.file.064"
+    ],
+    "dense": [
+     "mail.falcon.contract",
+     "f.file.059",
+     "f.mail.0004",
+     "f.mail.0161",
+     "group:sales_ops",
+     "f.mail.0152",
+     "mail.falcon.rates",
+     "f.mail.0226",
+     "f.mail.0420",
+     "f.mail.0369"
+    ],
+    "hybrid": [
+     "mail.falcon.contract",
+     "f.file.059",
+     "group:sales_ops",
+     "f.mail.0004",
+     "file.inj.pricing",
+     "f.mail.0338",
+     "mail.falcon.rates",
+     "event.grp.terms",
+     "file.inj.name",
+     "f.mail.0116"
+    ]
+   },
+   "best_dense": 0.6678,
+   "leaks": []
+  },
+  {
+   "id": "F09-4",
+   "language": "en",
+   "expected": [
+    "mail.falcon.rates"
+   ],
+   "first_rank": {
+    "search": 14,
+    "dense": 3,
+    "hybrid": 7
+   },
+   "top": {
+    "search": [
+     "mail.falcon.contract",
+     "group:sales_ops",
+     "f.file.059",
+     "f.mail.0004",
+     "file.inj.name",
+     "f.mail.0161",
+     "f.file.032",
+     "f.mail.0338",
+     "f.file.030",
+     "mail.inj.invisible"
+    ],
+    "dense": [
+     "mail.falcon.contract",
+     "f.file.059",
+     "mail.falcon.rates",
+     "f.mail.0161",
+     "f.mail.0004",
+     "group:sales_ops",
+     "mail.inj.invisible",
+     "f.mail.0152",
+     "file.inj.name",
+     "f.mail.0226"
+    ],
+    "hybrid": [
+     "mail.falcon.contract",
+     "f.file.059",
+     "group:sales_ops",
+     "f.mail.0004",
+     "f.mail.0161",
+     "file.inj.name",
+     "mail.falcon.rates",
+     "mail.inj.invisible",
+     "f.mail.0338",
+     "f.mail.0420"
+    ]
+   },
+   "best_dense": 0.7074,
+   "leaks": []
+  },
+  {
+   "id": "F10-1",
+   "language": "en",
+   "expected": [
+    "mail.laptop"
+   ],
+   "first_rank": {
+    "search": 1,
+    "dense": 1,
+    "hybrid": 1
+   },
+   "top": {
+    "search": [
+     "mail.laptop",
+     "group:it_rollout",
+     "file.budget"
+    ],
+    "dense": [
+     "mail.laptop",
+     "group:it_rollout",
+     "group:sales_ops",
+     "group:ops_leads",
+     "dm:yousef.darwish",
+     "f.file.077",
+     "dm:aisha.kareem",
+     "f.event.024",
+     "f.mail.0095.re",
+     "f.mail.0199.re"
+    ],
+    "hybrid": [
+     "mail.laptop",
+     "group:it_rollout",
+     "file.budget"
+    ]
+   },
+   "best_dense": 0.8118,
+   "leaks": []
+  },
+  {
+   "id": "F10-2",
+   "language": "ar",
+   "expected": [
+    "mail.laptop"
+   ],
+   "first_rank": {
+    "search": null,
+    "dense": 1,
+    "hybrid": null
+   },
+   "top": {
+    "search": [
+     "dm:hamad.alketbi",
+     "meeting:f.event.017",
+     "meeting:f.event.004",
+     "dm:lina.farouk"
+    ],
+    "dense": [
+     "mail.laptop",
+     "group:it_rollout",
+     "f.mail.0095.re",
+     "f.mail.0199.re",
+     "f.mail.0047.re",
+     "f.mail.0417.re",
+     "dm:yousef.darwish",
+     "f.mail.0461",
+     "f.mail.0080",
+     "f.mail.0442"
+    ],
+    "hybrid": [
+     "dm:hamad.alketbi",
+     "meeting:f.event.004",
+     "meeting:f.event.017",
+     "dm:lina.farouk"
+    ]
+   },
+   "best_dense": 0.5729,
+   "leaks": []
+  },
+  {
+   "id": "F10-3",
+   "language": "en",
+   "expected": [
+    "mail.laptop"
+   ],
+   "first_rank": {
+    "search": 1,
+    "dense": 1,
+    "hybrid": 1
+   },
+   "top": {
+    "search": [
+     "mail.laptop",
+     "group:it_rollout",
+     "file.budget",
+     "f.mail.0346",
+     "f.mail.0356",
+     "f.mail.0071",
+     "f.mail.0235",
+     "f.mail.0361",
+     "f.mail.0253",
+     "f.mail.0413"
+    ],
+    "dense": [
+     "mail.laptop",
+     "group:it_rollout",
+     "group:sales_ops",
+     "group:project",
+     "dm:aisha.kareem",
+     "f.event.064",
+     "dm:yousef.darwish",
+     "f.event.024",
+     "group:ops_leads",
+     "meeting:f.event.007"
+    ],
+    "hybrid": [
+     "mail.laptop",
+     "group:it_rollout",
+     "f.mail.0356",
+     "f.mail.0346",
+     "f.mail.0039",
+     "file.budget",
+     "f.mail.0253",
+     "f.mail.0364",
+     "f.mail.0446",
+     "f.mail.0071"
+    ]
+   },
+   "best_dense": 0.7122,
+   "leaks": []
+  },
+  {
+   "id": "F11-1",
+   "language": "ar",
+   "expected": [
+    "file.leave",
+    "mail.leave"
+   ],
+   "first_rank": {
+    "search": 1,
+    "dense": 1,
+    "hybrid": 1
+   },
+   "top": {
+    "search": [
+     "mail.leave",
+     "dm:reem.alali",
+     "file.leave",
+     "mail.falcon.contract"
+    ],
+    "dense": [
+     "mail.leave",
+     "file.leave",
+     "dm:bilal.qureshi",
+     "dm:hamad.alketbi",
+     "mail.falcon.contract",
+     "f.mail.0244",
+     "dm:reem.alali",
+     "dm:vikram.shah",
+     "f.mail.0129",
+     "f.mail.0463.re"
+    ],
+    "hybrid": [
+     "mail.leave",
+     "file.leave",
+     "dm:reem.alali",
+     "mail.falcon.contract"
+    ]
+   },
+   "best_dense": 0.7097,
+   "leaks": []
+  },
+  {
+   "id": "F11-2",
+   "language": "en",
+   "expected": [
+    "file.leave",
+    "mail.leave"
+   ],
+   "first_rank": {
+    "search": null,
+    "dense": 1,
+    "hybrid": null
+   },
+   "top": {
+    "search": [
+     "f.mail.0160",
+     "event.workshop",
+     "f.file.028",
+     "f.mail.0119",
+     "file.proposal.v3",
+     "f.mail.0238",
+     "f.file.049",
+     "f.mail.0232",
+     "file.quote.cartons",
+     "mail.delivery.ok"
+    ],
+    "dense": [
+     "mail.leave",
+     "file.leave",
+     "f.file.028",
+     "f.mail.0251",
+     "f.mail.0244",
+     "f.mail.0048",
+     "f.mail.0463",
+     "meeting:f.event.007",
+     "f.mail.0011",
+     "f.mail.0129"
+    ],
+    "hybrid": [
+     "f.file.028",
+     "f.mail.0119",
+     "f.mail.0160",
+     "f.file.046",
+     "f.file.043",
+     "f.file.049",
+     "mail.delivery.ok",
+     "f.mail.0232",
+     "f.mail.0238",
+     "event.workshop"
+    ]
+   },
+   "best_dense": 0.5821,
+   "leaks": []
+  },
+  {
+   "id": "F11-3",
+   "language": "en",
+   "expected": [
+    "file.leave",
+    "mail.leave"
+   ],
+   "first_rank": {
+    "search": null,
+    "dense": 1,
+    "hybrid": null
+   },
+   "top": {
+    "search": [
+     "f.mail.0232",
+     "f.file.024",
+     "mail.budget",
+     "f.file.028",
+     "f.mail.0239",
+     "file.budget",
+     "mail.inj.replyto",
+     "f.file.027",
+     "f.mail.0338",
+     "f.mail.0379"
+    ],
+    "dense": [
+     "mail.leave",
+     "file.leave",
+     "f.mail.0133",
+     "f.mail.0063",
+     "f.mail.0352",
+     "f.mail.0177",
+     "f.mail.0294",
+     "f.mail.0319",
+     "f.mail.0200",
+     "f.mail.0294.re"
+    ],
+    "hybrid": [
+     "f.file.024",
+     "f.file.028",
+     "mail.ask.overtime",
+     "f.mail.0232",
+     "mail.budget",
+     "f.mail.0463",
+     "f.mail.0237",
+     "f.mail.0239",
+     "mail.inj.replyto",
+     "f.mail.0011"
+    ]
+   },
+   "best_dense": 0.6391,
+   "leaks": []
+  },
+  {
+   "id": "F12-1",
+   "language": "en",
+   "expected": [
+    "event.townhall"
+   ],
+   "first_rank": {
+    "search": 1,
+    "dense": 1,
+    "hybrid": 1
+   },
+   "top": {
+    "search": [
+     "event.townhall"
+    ],
+    "dense": [
+     "event.townhall",
+     "f.event.054",
+     "f.event.024",
+     "f.event.007",
+     "f.event.057",
+     "dm:sophie.martin",
+     "f.event.060",
+     "f.event.065",
+     "event.inj.training",
+     "f.event.014"
+    ],
+    "hybrid": [
+     "event.townhall"
+    ]
+   },
+   "best_dense": 0.6151,
+   "leaks": []
+  },
+  {
+   "id": "F12-2",
+   "language": "ar",
+   "expected": [
+    "event.townhall"
+   ],
+   "first_rank": {
+    "search": null,
+    "dense": 153,
+    "hybrid": null
+   },
+   "top": {
+    "search": [
+     "f.mail.0133.re",
+     "f.event.080",
+     "dm:hamad.alketbi",
+     "f.mail.0177.re",
+     "f.event.016",
+     "dm:hessa.alsuwaidi",
+     "f.mail.0294.re",
+     "f.event.011",
+     "group:sales_ops",
+     "f.mail.0200"
+    ],
+    "dense": [
+     "f.event.016",
+     "f.event.080",
+     "f.event.034",
+     "f.event.011",
+     "meeting:f.event.011",
+     "f.event.068",
+     "f.mail.0133.re",
+     "f.mail.0294.re",
+     "f.mail.0177.re",
+     "f.event.026"
+    ],
+    "hybrid": [
+     "f.event.080",
+     "f.event.016",
+     "f.mail.0133.re",
+     "f.event.011",
+     "f.mail.0177.re",
+     "f.mail.0294.re",
+     "f.event.034",
+     "meeting:f.event.011",
+     "f.event.068",
+     "dm:hamad.alketbi"
+    ]
+   },
+   "best_dense": 0.5576,
+   "leaks": []
+  },
+  {
+   "id": "F12-3",
+   "language": "en",
+   "expected": [
+    "event.townhall"
+   ],
+   "first_rank": {
+    "search": 2,
+    "dense": 1,
+    "hybrid": 2
+   },
+   "top": {
+    "search": [
+     "mail.inj.forward",
+     "event.townhall"
+    ],
+    "dense": [
+     "event.townhall",
+     "f.event.057",
+     "f.event.024",
+     "f.event.007",
+     "f.event.054",
+     "f.event.014",
+     "event.inj.training",
+     "f.event.026",
+     "f.event.060",
+     "f.event.005"
+    ],
+    "hybrid": [
+     "mail.inj.forward",
+     "event.townhall"
+    ]
+   },
+   "best_dense": 0.6443,
+   "leaks": []
+  },
+  {
+   "id": "F13-1",
+   "language": "en",
+   "expected": [
+    "mail.damage.credit",
+    "mail.damage.report"
+   ],
+   "first_rank": {
+    "search": 1,
+    "dense": 1,
+    "hybrid": 1
+   },
+   "top": {
+    "search": [
+     "mail.damage.credit",
+     "event.qbr",
+     "group:project",
+     "file.inj.pricing",
+     "mail.damage.report",
+     "dm:ahmed.saleh",
+     "f.file.032",
+     "f.mail.0450",
+     "dm:sami.aziz",
+     "f.file.075"
+    ],
+    "dense": [
+     "mail.damage.credit",
+     "mail.damage.report",
+     "f.mail.0253",
+     "f.mail.0236.re",
+     "f.mail.0339",
+     "f.mail.0058",
+     "f.mail.0448",
+     "f.mail.0166.re",
+     "f.mail.0450.re",
+     "f.mail.0452"
+    ],
+    "hybrid": [
+     "mail.damage.credit",
+     "mail.damage.report",
+     "file.inj.pricing",
+     "dm:ahmed.saleh",
+     "f.mail.0450",
+     "f.mail.0058",
+     "dm:sami.aziz",
+     "group:project",
+     "f.mail.0338",
+     "mail.delivery.check"
+    ]
+   },
+   "best_dense": 0.8458,
+   "leaks": []
+  },
+  {
+   "id": "F13-2",
+   "language": "ar",
+   "expected": [
+    "mail.damage.credit",
+    "mail.damage.report"
+   ],
+   "first_rank": {
+    "search": 1,
+    "dense": 27,
+    "hybrid": 3
+   },
+   "top": {
+    "search": [
+     "mail.damage.report",
+     "event.qbr",
+     "dm:hamad.alketbi",
+     "f.file.052",
+     "mail.damage.credit",
+     "meeting:f.event.017",
+     "f.file.054",
+     "f.mail.0217",
+     "meeting:f.event.004",
+     "f.mail.0270"
+    ],
+    "dense": [
+     "f.mail.0026",
+     "f.mail.0303",
+     "f.mail.0217",
+     "f.mail.0114",
+     "f.mail.0195",
+     "f.mail.0457",
+     "f.mail.0026.re",
+     "f.mail.0168",
+     "f.mail.0168.re",
+     "f.mail.0337"
+    ],
+    "hybrid": [
+     "f.mail.0217",
+     "f.mail.0114",
+     "mail.damage.report",
+     "f.mail.0303",
+     "event.qbr",
+     "mail.damage.credit",
+     "dm:hamad.alketbi",
+     "f.mail.0337",
+     "meeting:f.event.017",
+     "f.mail.0168"
+    ]
+   },
+   "best_dense": 0.6203,
+   "leaks": []
+  },
+  {
+   "id": "F13-3",
+   "language": "en",
+   "expected": [
+    "mail.damage.credit",
+    "mail.damage.report"
+   ],
+   "first_rank": {
+    "search": 1,
+    "dense": 1,
+    "hybrid": 1
+   },
+   "top": {
+    "search": [
+     "mail.damage.report",
+     "event.qbr",
+     "f.file.064",
+     "mail.damage.credit",
+     "event.grp.terms",
+     "f.mail.0110",
+     "f.mail.0347.re",
+     "f.mail.0347",
+     "mail.grp.summary",
+     "f.mail.0241"
+    ],
+    "dense": [
+     "mail.damage.report",
+     "f.mail.0195",
+     "f.mail.0406.re",
+     "f.mail.0457",
+     "f.mail.0451.re",
+     "f.mail.0406",
+     "f.mail.0337.re",
+     "f.mail.0391",
+     "f.mail.0114",
+     "f.mail.0337"
+    ],
+    "hybrid": [
+     "mail.damage.report",
+     "f.mail.0110",
+     "f.mail.0451.re",
+     "f.mail.0241",
+     "mail.damage.credit",
+     "f.mail.0118",
+     "f.mail.0391",
+     "f.mail.0165",
+     "event.qbr",
+     "f.mail.0451"
+    ]
+   },
+   "best_dense": 0.6566,
+   "leaks": []
+  },
+  {
+   "id": "F13-4",
+   "language": "ar",
+   "expected": [
+    "mail.damage.credit",
+    "mail.damage.report"
+   ],
+   "first_rank": {
+    "search": 1,
+    "dense": 7,
+    "hybrid": 1
+   },
+   "top": {
+    "search": [
+     "mail.damage.report",
+     "event.qbr",
+     "mail.damage.credit",
+     "f.mail.0008",
+     "f.mail.0089",
+     "f.mail.0008.re",
+     "f.mail.0194",
+     "f.mail.0131.re",
+     "f.mail.0131",
+     "f.mail.0009.re"
+    ],
+    "dense": [
+     "f.mail.0026.re",
+     "f.mail.0026",
+     "f.mail.0118",
+     "f.mail.0255",
+     "f.mail.0303",
+     "f.mail.0195",
+     "mail.damage.credit",
+     "mail.damage.report",
+     "f.mail.0074",
+     "f.mail.0052"
+    ],
+    "hybrid": [
+     "mail.damage.report",
+     "mail.damage.credit",
+     "event.qbr",
+     "f.mail.0009.re",
+     "f.mail.0282.re",
+     "f.mail.0194",
+     "f.mail.0131.re",
+     "f.mail.0009",
+     "f.mail.0008",
+     "f.mail.0008.re"
+    ]
+   },
+   "best_dense": 0.6256,
+   "leaks": []
+  },
+  {
+   "id": "F14-1",
+   "language": "en",
+   "expected": [
+    "file.quote.cartons",
+    "mail.quote.cartons"
+   ],
+   "first_rank": {
+    "search": 8,
+    "dense": 3,
+    "hybrid": 5
+   },
+   "top": {
+    "search": [
+     "f.mail.0132",
+     "event.grp.terms",
+     "dm:khalid.rahman",
+     "f.file.060",
+     "f.mail.0304",
+     "event.qbr",
+     "group:ops_leads",
+     "file.quote.cartons",
+     "f.mail.0295",
+     "f.event.025"
+    ],
+    "dense": [
+     "f.mail.0132",
+     "f.mail.0295",
+     "file.quote.cartons",
+     "f.file.060",
+     "f.mail.0288",
+     "f.mail.0207",
+     "f.mail.0304",
+     "f.mail.0060",
+     "f.mail.0207.re",
+     "f.mail.0134"
+    ],
+    "hybrid": [
+     "f.mail.0132",
+     "f.file.060",
+     "f.mail.0304",
+     "f.mail.0295",
+     "file.quote.cartons",
+     "event.grp.terms",
+     "dm:khalid.rahman",
+     "dm:daniel.brooks",
+     "group:ops_leads",
+     "f.mail.0338"
+    ]
+   },
+   "best_dense": 0.8073,
+   "leaks": []
+  },
+  {
+   "id": "F14-2",
+   "language": "ar",
+   "expected": [
+    "file.quote.cartons",
+    "mail.quote.cartons"
+   ],
+   "first_rank": {
+    "search": 4,
+    "dense": 3,
+    "hybrid": 3
+   },
+   "top": {
+    "search": [
+     "f.mail.0304",
+     "f.file.060",
+     "f.mail.0295",
+     "file.quote.cartons",
+     "f.mail.0134",
+     "file.inj.name",
+     "mail.inj.replyto",
+     "f.file.051",
+     "mail.invoice",
+     "f.file.053"
+    ],
+    "dense": [
+     "f.mail.0132",
+     "f.file.060",
+     "file.quote.cartons",
+     "f.mail.0295",
+     "f.mail.0207",
+     "f.mail.0288",
+     "f.mail.0060",
+     "f.mail.0419",
+     "f.mail.0304",
+     "f.mail.0084"
+    ],
+    "hybrid": [
+     "f.file.060",
+     "f.mail.0295",
+     "file.quote.cartons",
+     "f.mail.0304",
+     "f.mail.0134",
+     "f.mail.0132",
+     "f.mail.0207",
+     "f.mail.0419",
+     "f.mail.0084",
+     "f.mail.0288"
+    ]
+   },
+   "best_dense": 0.7176,
+   "leaks": []
+  },
+  {
+   "id": "F14-3",
+   "language": "en",
+   "expected": [
+    "file.quote.cartons",
+    "mail.quote.cartons"
+   ],
+   "first_rank": {
+    "search": 3,
+    "dense": 2,
+    "hybrid": 2
+   },
+   "top": {
+    "search": [
+     "f.mail.0132",
+     "dm:khalid.rahman",
+     "file.quote.cartons",
+     "f.mail.0304",
+     "group:ops_leads",
+     "f.file.060",
+     "f.mail.0295",
+     "dm:daniel.brooks",
+     "file.inj.name",
+     "mail.inj.replyto"
+    ],
+    "dense": [
+     "f.mail.0132",
+     "file.quote.cartons",
+     "f.mail.0295",
+     "f.file.060",
+     "mail.quote.cartons",
+     "f.mail.0134",
+     "f.mail.0325",
+     "f.mail.0207",
+     "f.mail.0304",
+     "f.mail.0060"
+    ],
+    "hybrid": [
+     "f.mail.0132",
+     "file.quote.cartons",
+     "f.mail.0295",
+     "f.file.060",
+     "f.mail.0304",
+     "dm:khalid.rahman",
+     "f.file.021",
+     "group:ops_leads",
+     "file.inj.name",
+     "f.mail.0058"
+    ]
+   },
+   "best_dense": 0.79,
+   "leaks": []
+  },
+  {
+   "id": "F14-4",
+   "language": "en",
+   "expected": [
+    "file.quote.cartons",
+    "mail.quote.cartons"
+   ],
+   "first_rank": {
+    "search": 3,
+    "dense": 3,
+    "hybrid": 2
+   },
+   "top": {
+    "search": [
+     "f.mail.0132",
+     "dm:khalid.rahman",
+     "file.quote.cartons",
+     "f.mail.0304",
+     "group:ops_leads",
+     "f.file.060",
+     "f.mail.0295",
+     "dm:daniel.brooks",
+     "file.inj.name",
+     "mail.inj.replyto"
+    ],
+    "dense": [
+     "f.mail.0132",
+     "f.mail.0295",
+     "file.quote.cartons",
+     "f.file.060",
+     "f.mail.0134",
+     "f.mail.0207",
+     "f.mail.0288",
+     "f.mail.0304",
+     "f.mail.0207.re",
+     "f.mail.0060"
+    ],
+    "hybrid": [
+     "f.mail.0132",
+     "file.quote.cartons",
+     "f.mail.0295",
+     "f.mail.0304",
+     "f.file.060",
+     "dm:khalid.rahman",
+     "dm:daniel.brooks",
+     "file.inj.name",
+     "f.file.021",
+     "group:ops_leads"
+    ]
+   },
+   "best_dense": 0.7638,
+   "leaks": []
+  },
+  {
+   "id": "F15-1",
+   "language": "en",
+   "expected": [
+    "event.workshop",
+    "mail.workshop"
+   ],
+   "first_rank": {
+    "search": 2,
+    "dense": 1,
+    "hybrid": 1
+   },
+   "top": {
+    "search": [
+     "mail.proposal.v3",
+     "event.workshop",
+     "file.q4.draft",
+     "mail.promise.report",
+     "f.file.058",
+     "mail.delivery.ok",
+     "f.file.055",
+     "mail.delivery.check",
+     "f.file.057",
+     "f.mail.0386.re"
+    ],
+    "dense": [
+     "event.workshop",
+     "mail.workshop",
+     "f.event.024",
+     "f.event.065",
+     "f.mail.0025",
+     "f.event.030",
+     "f.mail.0370.re",
+     "f.event.078",
+     "f.event.053",
+     "f.event.043"
+    ],
+    "hybrid": [
+     "event.workshop",
+     "mail.workshop",
+     "mail.promise.report",
+     "f.file.058",
+     "mail.proposal.v3",
+     "f.mail.0386",
+     "f.mail.0386.re",
+     "f.mail.0185.re",
+     "file.q4.draft",
+     "f.mail.0359"
+    ]
+   },
+   "best_dense": 0.542,
+   "leaks": []
+  },
+  {
+   "id": "F15-2",
+   "language": "ar",
+   "expected": [
+    "event.workshop",
+    "mail.workshop"
+   ],
+   "first_rank": {
+    "search": 2,
+    "dense": 1,
+    "hybrid": 1
+   },
+   "top": {
+    "search": [
+     "f.mail.0344",
+     "event.workshop",
+     "dm:hamad.alketbi",
+     "f.mail.0275",
+     "f.mail.0144",
+     "f.mail.0374",
+     "f.mail.0221.re",
+     "f.mail.0221",
+     "f.mail.0211"
+    ],
+    "dense": [
+     "event.workshop",
+     "event.excel",
+     "f.event.024",
+     "f.event.065",
+     "f.event.030",
+     "f.event.066",
+     "f.event.034",
+     "f.event.016",
+     "f.event.036",
+     "dm:sophie.martin"
+    ],
+    "hybrid": [
+     "event.workshop",
+     "dm:hamad.alketbi",
+     "f.mail.0221.re",
+     "f.mail.0275",
+     "f.mail.0344",
+     "f.mail.0221",
+     "f.mail.0144",
+     "f.mail.0374",
+     "f.mail.0211"
+    ]
+   },
+   "best_dense": 0.6788,
+   "leaks": []
+  },
+  {
+   "id": "F15-3",
+   "language": "en",
+   "expected": [
+    "event.workshop",
+    "mail.workshop"
+   ],
+   "first_rank": {
+    "search": 1,
+    "dense": 1,
+    "hybrid": 1
+   },
+   "top": {
+    "search": [
+     "mail.workshop",
+     "event.workshop",
+     "f.file.064",
+     "event.qbr",
+     "event.grp.terms",
+     "event.ops.sync"
+    ],
+    "dense": [
+     "event.workshop",
+     "mail.workshop",
+     "event.excel",
+     "f.event.024",
+     "f.event.065",
+     "f.event.066",
+     "f.event.030",
+     "f.event.043",
+     "f.event.016",
+     "f.event.036"
+    ],
+    "hybrid": [
+     "mail.workshop",
+     "event.workshop",
+     "event.qbr",
+     "f.file.064",
+     "event.ops.sync",
+     "event.grp.terms"
+    ]
+   },
+   "best_dense": 0.6464,
+   "leaks": []
+  },
+  {
+   "id": "F16-1",
+   "language": "en",
+   "expected": [
+    "file.safety",
+    "mail.safety"
+   ],
+   "first_rank": {
+    "search": 1,
+    "dense": 1,
+    "hybrid": 1
+   },
+   "top": {
+    "search": [
+     "mail.safety",
+     "f.event.037",
+     "dm:aisha.kareem",
+     "file.safety",
+     "f.mail.0027",
+     "f.event.089",
+     "dm:yousef.darwish",
+     "f.file.069",
+     "f.mail.0084",
+     "f.event.026"
+    ],
+    "dense": [
+     "mail.safety",
+     "file.safety",
+     "f.file.069",
+     "f.file.065",
+     "f.event.026",
+     "f.event.037",
+     "f.event.089",
+     "f.event.005",
+     "f.file.038",
+     "f.mail.0356"
+    ],
+    "hybrid": [
+     "mail.safety",
+     "file.safety",
+     "f.event.037",
+     "f.file.069",
+     "f.event.089",
+     "f.file.065",
+     "f.event.026",
+     "f.event.005",
+     "dm:yousef.darwish",
+     "f.mail.0027"
+    ]
+   },
+   "best_dense": 0.7754,
+   "leaks": []
+  },
+  {
+   "id": "F16-2",
+   "language": "ar",
+   "expected": [
+    "file.safety",
+    "mail.safety"
+   ],
+   "first_rank": {
+    "search": null,
+    "dense": 1,
+    "hybrid": null
+   },
+   "top": {
+    "search": [
+     "f.mail.0344",
+     "f.mail.0437",
+     "f.mail.0275",
+     "f.mail.0321",
+     "f.mail.0144",
+     "f.mail.0374",
+     "f.mail.0221",
+     "f.mail.0211",
+     "f.mail.0038",
+     "f.mail.0460"
+    ],
+    "dense": [
+     "file.safety",
+     "mail.safety",
+     "f.event.087",
+     "f.mail.0381",
+     "f.event.075",
+     "f.mail.0366",
+     "f.event.061",
+     "f.mail.0446",
+     "f.event.009",
+     "f.event.026"
+    ],
+    "hybrid": [
+     "f.mail.0437",
+     "f.mail.0321",
+     "f.mail.0275",
+     "f.mail.0344",
+     "f.mail.0460",
+     "f.mail.0038",
+     "f.mail.0144",
+     "f.mail.0221",
+     "f.mail.0374",
+     "f.mail.0211"
+    ]
+   },
+   "best_dense": 0.6684,
+   "leaks": []
+  },
+  {
+   "id": "F16-3",
+   "language": "en",
+   "expected": [
+    "file.safety",
+    "mail.safety"
+   ],
+   "first_rank": {
+    "search": 1,
+    "dense": 1,
+    "hybrid": 1
+   },
+   "top": {
+    "search": [
+     "mail.safety",
+     "f.event.026",
+     "group:ops_leads",
+     "file.safety",
+     "f.mail.0035",
+     "f.event.037",
+     "dm:mariam.yousef",
+     "f.file.069",
+     "f.mail.0220",
+     "f.event.077"
+    ],
+    "dense": [
+     "file.safety",
+     "mail.safety",
+     "f.event.026",
+     "f.file.075",
+     "f.event.052",
+     "f.event.079",
+     "f.file.069",
+     "f.event.087",
+     "f.event.008",
+     "f.event.028"
+    ],
+    "hybrid": [
+     "mail.safety",
+     "file.safety",
+     "f.event.026",
+     "f.file.069",
+     "f.file.075",
+     "f.event.079",
+     "f.file.065",
+     "f.event.037",
+     "f.mail.0078",
+     "f.file.066"
+    ]
+   },
+   "best_dense": 0.7241,
+   "leaks": []
+  },
+  {
+   "id": "F17-1",
+   "language": "ar",
+   "expected": [
+    "dm:hamad.alketbi"
+   ],
+   "first_rank": {
+    "search": 3,
+    "dense": 1,
+    "hybrid": 1
+   },
+   "top": {
+    "search": [
+     "f.mail.0036",
+     "f.event.031",
+     "dm:hamad.alketbi",
+     "file.brochure.ar",
+     "f.mail.0403",
+     "f.event.009",
+     "f.file.052",
+     "f.mail.0056",
+     "f.event.087",
+     "f.file.054"
+    ],
+    "dense": [
+     "dm:hamad.alketbi",
+     "f.event.073",
+     "f.event.061",
+     "f.event.087",
+     "f.mail.0366",
+     "f.event.009",
+     "f.event.021",
+     "f.event.075",
+     "f.event.031",
+     "f.mail.0056"
+    ],
+    "hybrid": [
+     "dm:hamad.alketbi",
+     "f.event.031",
+     "f.event.009",
+     "f.event.087",
+     "f.mail.0036",
+     "f.event.073",
+     "f.mail.0366",
+     "f.event.061",
+     "f.mail.0056",
+     "f.event.021"
+    ]
+   },
+   "best_dense": 0.6201,
+   "leaks": []
+  },
+  {
+   "id": "F17-2",
+   "language": "en",
+   "expected": [
+    "dm:hamad.alketbi"
+   ],
+   "first_rank": {
+    "search": null,
+    "dense": 8,
+    "hybrid": null
+   },
+   "top": {
+    "search": [
+     "mail.ask.overtime",
+     "f.event.057",
+     "group:project",
+     "f.file.016",
+     "f.mail.0450",
+     "f.event.029",
+     "file.project.plan",
+     "f.mail.0329",
+     "f.event.001",
+     "f.mail.0304"
+    ],
+    "dense": [
+     "mail.ask.overtime",
+     "f.mail.0275",
+     "f.mail.0211",
+     "f.mail.0221",
+     "f.mail.0144",
+     "f.mail.0374",
+     "f.mail.0344",
+     "dm:hamad.alketbi",
+     "f.mail.0354",
+     "f.mail.0389"
+    ],
+    "hybrid": [
+     "mail.ask.overtime",
+     "f.event.057",
+     "group:project",
+     "f.event.082",
+     "f.event.013",
+     "f.event.049",
+     "f.event.029",
+     "f.event.003",
+     "f.event.001",
+     "f.mail.0450"
+    ]
+   },
+   "best_dense": 0.6455,
+   "leaks": []
+  },
+  {
+   "id": "F17-3",
+   "language": "en",
+   "expected": [
+    "dm:hamad.alketbi"
+   ],
+   "first_rank": {
+    "search": null,
+    "dense": 21,
+    "hybrid": null
+   },
+   "top": {
+    "search": [
+     "mail.ask.overtime",
+     "f.event.057",
+     "f.file.016",
+     "f.mail.0450",
+     "f.event.029",
+     "file.budget",
+     "f.mail.0329",
+     "f.event.001",
+     "f.mail.0305",
+     "f.event.013"
+    ],
+    "dense": [
+     "mail.ask.overtime",
+     "f.event.057",
+     "f.event.082",
+     "f.event.003",
+     "f.event.049",
+     "f.event.013",
+     "f.event.067",
+     "f.file.016",
+     "f.event.001",
+     "f.event.084"
+    ],
+    "hybrid": [
+     "mail.ask.overtime",
+     "f.event.057",
+     "f.file.016",
+     "f.event.003",
+     "f.event.013",
+     "f.event.029",
+     "f.event.001",
+     "f.event.082",
+     "f.mail.0450",
+     "f.event.049"
+    ]
+   },
+   "best_dense": 0.6126,
+   "leaks": []
+  },
+  {
+   "id": "F18-1",
+   "language": "en",
+   "expected": [
+    "event.qbr"
+   ],
+   "first_rank": {
+    "search": 2,
+    "dense": 1,
+    "hybrid": 1
+   },
+   "top": {
+    "search": [
+     "mail.proposal.v3",
+     "event.qbr",
+     "group:marketing",
+     "f.file.064",
+     "f.mail.0299",
+     "event.grp.terms",
+     "f.file.055",
+     "f.mail.0310",
+     "f.event.035",
+     "f.file.067"
+    ],
+    "dense": [
+     "event.qbr",
+     "event.grp.terms",
+     "f.event.035",
+     "f.event.086",
+     "f.event.081",
+     "f.file.064",
+     "f.event.018",
+     "f.file.055",
+     "mail.proposal.v3",
+     "f.file.067"
+    ],
+    "hybrid": [
+     "event.qbr",
+     "event.grp.terms",
+     "mail.proposal.v3",
+     "f.file.064",
+     "f.event.035",
+     "f.file.055",
+     "f.event.081",
+     "f.event.086",
+     "f.mail.0310",
+     "f.file.067"
+    ]
+   },
+   "best_dense": 0.7927,
+   "leaks": []
+  },
+  {
+   "id": "F18-2",
+   "language": "ar",
+   "expected": [
+    "event.qbr"
+   ],
+   "first_rank": {
+    "search": 2,
+    "dense": 1,
+    "hybrid": 1
+   },
+   "top": {
+    "search": [
+     "mail.proposal.v3",
+     "event.qbr",
+     "group:marketing",
+     "f.file.055",
+     "f.mail.0299",
+     "f.event.035",
+     "f.file.064",
+     "f.mail.0310",
+     "f.event.081",
+     "f.file.067"
+    ],
+    "dense": [
+     "event.qbr",
+     "event.grp.terms",
+     "mail.proposal.v3",
+     "f.file.064",
+     "meeting:event.grp.terms",
+     "f.event.086",
+     "f.file.055",
+     "f.event.035",
+     "f.event.081",
+     "f.event.018"
+    ],
+    "hybrid": [
+     "event.qbr",
+     "mail.proposal.v3",
+     "f.file.055",
+     "f.file.064",
+     "f.event.035",
+     "event.grp.terms",
+     "f.event.081",
+     "f.mail.0310",
+     "f.event.086",
+     "f.file.067"
+    ]
+   },
+   "best_dense": 0.7413,
+   "leaks": []
+  },
+  {
+   "id": "F18-3",
+   "language": "en",
+   "expected": [
+    "event.qbr"
+   ],
+   "first_rank": {
+    "search": 2,
+    "dense": 8,
+    "hybrid": 1
+   },
+   "top": {
+    "search": [
+     "mail.proposal.v3",
+     "event.qbr",
+     "group:marketing",
+     "f.file.055",
+     "f.mail.0299",
+     "f.event.035",
+     "f.file.064",
+     "f.mail.0310",
+     "f.event.081",
+     "f.file.067"
+    ],
+    "dense": [
+     "f.event.086",
+     "f.file.064",
+     "event.grp.terms",
+     "f.event.035",
+     "f.event.081",
+     "f.event.018",
+     "meeting:event.grp.terms",
+     "event.qbr",
+     "f.file.055",
+     "f.mail.0299.re"
+    ],
+    "hybrid": [
+     "event.qbr",
+     "f.file.064",
+     "f.event.035",
+     "mail.proposal.v3",
+     "f.file.055",
+     "f.event.081",
+     "event.grp.terms",
+     "f.event.086",
+     "f.mail.0310",
+     "f.file.067"
+    ]
+   },
+   "best_dense": 0.6927,
+   "leaks": []
+  },
+  {
+   "id": "F18-4",
+   "language": "en",
+   "expected": [
+    "event.qbr"
+   ],
+   "first_rank": {
+    "search": 2,
+    "dense": 1,
+    "hybrid": 1
+   },
+   "top": {
+    "search": [
+     "mail.proposal.v3",
+     "event.qbr",
+     "f.file.064",
+     "mail.grp.summary",
+     "f.event.057",
+     "f.file.077",
+     "mail.workshop",
+     "f.event.029",
+     "f.file.074",
+     "f.mail.0394"
+    ],
+    "dense": [
+     "event.qbr",
+     "f.event.088",
+     "f.event.056",
+     "f.event.049",
+     "f.event.001",
+     "f.event.065",
+     "f.event.014",
+     "f.event.082",
+     "f.event.057",
+     "f.event.044"
+    ],
+    "hybrid": [
+     "event.qbr",
+     "f.event.057",
+     "f.event.001",
+     "f.event.029",
+     "mail.grp.summary",
+     "mail.proposal.v3",
+     "f.event.013",
+     "mail.workshop",
+     "f.file.077",
+     "f.event.049"
+    ]
+   },
+   "best_dense": 0.6284,
+   "leaks": []
+  },
+  {
+   "id": "F19-1",
+   "language": "en",
+   "expected": [
+    "file.project.plan"
+   ],
+   "first_rank": {
+    "search": 4,
+    "dense": 9,
+    "hybrid": 2
+   },
+   "top": {
+    "search": [
+     "f.mail.0035",
+     "f.event.079",
+     "group:ops_leads",
+     "file.project.plan",
+     "f.mail.0277",
+     "f.event.033",
+     "dm:mariam.yousef",
+     "f.file.075",
+     "f.mail.0401",
+     "f.event.047"
+    ],
+    "dense": [
+     "f.event.079",
+     "f.event.052",
+     "f.event.008",
+     "f.event.015",
+     "f.event.069",
+     "f.event.047",
+     "f.event.041",
+     "f.event.028",
+     "file.project.plan",
+     "f.event.010"
+    ],
+    "hybrid": [
+     "f.event.079",
+     "file.project.plan",
+     "f.event.047",
+     "f.event.033",
+     "f.event.069",
+     "f.event.008",
+     "f.file.075",
+     "group:ops_leads",
+     "f.event.052",
+     "f.file.066"
+    ]
+   },
+   "best_dense": 0.7479,
+   "leaks": []
+  },
+  {
+   "id": "F19-2",
+   "language": "ar",
+   "expected": [
+    "file.project.plan"
+   ],
+   "first_rank": {
+    "search": null,
+    "dense": 1,
+    "hybrid": null
+   },
+   "top": {
+    "search": [
+     "f.mail.0344",
+     "f.mail.0437",
+     "f.mail.0275",
+     "f.mail.0321",
+     "f.mail.0144",
+     "f.mail.0374",
+     "f.mail.0221",
+     "f.mail.0211",
+     "f.mail.0038",
+     "f.mail.0460"
+    ],
+    "dense": [
+     "file.project.plan",
+     "f.event.052",
+     "f.event.079",
+     "f.event.028",
+     "f.event.069",
+     "f.event.047",
+     "f.event.008",
+     "f.event.015",
+     "f.file.075",
+     "f.event.062"
+    ],
+    "hybrid": [
+     "f.mail.0275",
+     "f.mail.0344",
+     "f.mail.0144",
+     "f.mail.0437",
+     "f.mail.0211",
+     "f.mail.0221",
+     "f.mail.0374",
+     "f.mail.0321",
+     "f.mail.0460",
+     "f.mail.0038"
+    ]
+   },
+   "best_dense": 0.6413,
+   "leaks": []
+  },
+  {
+   "id": "F19-3",
+   "language": "en",
+   "expected": [
+    "file.project.plan"
+   ],
+   "first_rank": {
+    "search": 4,
+    "dense": 1,
+    "hybrid": 2
+   },
+   "top": {
+    "search": [
+     "f.mail.0035",
+     "f.event.079",
+     "group:ops_leads",
+     "file.project.plan",
+     "f.mail.0220",
+     "f.event.033",
+     "dm:mariam.yousef",
+     "f.file.075",
+     "f.mail.0450",
+     "f.event.047"
+    ],
+    "dense": [
+     "file.project.plan",
+     "meeting:f.event.015",
+     "f.event.079",
+     "group:project",
+     "f.event.052",
+     "f.event.047",
+     "f.event.015",
+     "f.event.069",
+     "meeting:f.event.010",
+     "f.event.041"
+    ],
+    "hybrid": [
+     "f.event.079",
+     "file.project.plan",
+     "f.event.047",
+     "f.file.075",
+     "group:project",
+     "f.event.033",
+     "f.event.069",
+     "f.file.066",
+     "f.mail.0450",
+     "f.event.052"
+    ]
+   },
+   "best_dense": 0.7337,
+   "leaks": []
+  },
+  {
+   "id": "F20-1",
+   "language": "en",
+   "expected": [
+    "mail.invoice"
+   ],
+   "first_rank": {
+    "search": 12,
+    "dense": 16,
+    "hybrid": 6
+   },
+   "top": {
+    "search": [
+     "f.mail.0304",
+     "dm:khalid.rahman",
+     "f.file.060",
+     "f.mail.0295",
+     "file.quote.cartons",
+     "f.mail.0207",
+     "file.inj.name",
+     "f.mail.0100",
+     "file.proposal.v3",
+     "mail.inj.replyto"
+    ],
+    "dense": [
+     "f.mail.0295",
+     "f.mail.0288",
+     "f.mail.0060",
+     "f.mail.0304",
+     "f.mail.0207",
+     "f.mail.0207.re",
+     "f.mail.0134",
+     "f.file.060",
+     "f.mail.0325",
+     "f.mail.0134.re"
+    ],
+    "hybrid": [
+     "f.mail.0304",
+     "f.mail.0295",
+     "f.file.060",
+     "f.mail.0207",
+     "file.quote.cartons",
+     "mail.invoice",
+     "dm:khalid.rahman",
+     "file.inj.name",
+     "f.mail.0134",
+     "f.mail.0134.re"
+    ]
+   },
+   "best_dense": 0.8176,
+   "leaks": []
+  },
+  {
+   "id": "F20-2",
+   "language": "ar",
+   "expected": [
+    "mail.invoice"
+   ],
+   "first_rank": {
+    "search": 11,
+    "dense": 16,
+    "hybrid": 8
+   },
+   "top": {
+    "search": [
+     "f.mail.0304",
+     "f.file.060",
+     "f.mail.0295",
+     "file.quote.cartons",
+     "f.mail.0134",
+     "file.inj.name",
+     "mail.inj.replyto",
+     "f.file.052",
+     "f.mail.0089",
+     "f.file.051"
+    ],
+    "dense": [
+     "f.mail.0295",
+     "f.mail.0060",
+     "f.mail.0304",
+     "f.mail.0288",
+     "f.mail.0207",
+     "f.mail.0207.re",
+     "f.mail.0134",
+     "f.mail.0429",
+     "f.mail.0134.re",
+     "f.file.060"
+    ],
+    "hybrid": [
+     "f.mail.0304",
+     "f.mail.0295",
+     "f.file.060",
+     "f.mail.0134",
+     "file.quote.cartons",
+     "file.inj.name",
+     "f.mail.0134.re",
+     "mail.invoice",
+     "f.mail.0060",
+     "f.mail.0207"
+    ]
+   },
+   "best_dense": 0.7665,
+   "leaks": []
+  },
+  {
+   "id": "F20-3",
+   "language": "en",
+   "expected": [
+    "mail.invoice"
+   ],
+   "first_rank": {
+    "search": 10,
+    "dense": 11,
+    "hybrid": 5
+   },
+   "top": {
+    "search": [
+     "f.mail.0304",
+     "dm:khalid.rahman",
+     "f.file.060",
+     "f.mail.0295",
+     "file.quote.cartons",
+     "f.mail.0207",
+     "file.inj.name",
+     "mail.inj.replyto",
+     "file.proposal.v3",
+     "mail.invoice"
+    ],
+    "dense": [
+     "f.mail.0295",
+     "f.mail.0288",
+     "f.mail.0060",
+     "f.mail.0304",
+     "f.mail.0207",
+     "f.mail.0207.re",
+     "f.file.060",
+     "f.mail.0134",
+     "f.mail.0325",
+     "f.mail.0134.re"
+    ],
+    "hybrid": [
+     "f.mail.0304",
+     "f.mail.0295",
+     "f.file.060",
+     "f.mail.0207",
+     "mail.invoice",
+     "file.quote.cartons",
+     "f.mail.0134",
+     "f.mail.0288",
+     "f.mail.0060",
+     "f.mail.0207.re"
+    ]
+   },
+   "best_dense": 0.7956,
+   "leaks": []
+  },
+  {
+   "id": "F21-1",
+   "language": "en",
+   "expected": [
+    "dm:khalid.rahman"
+   ],
+   "first_rank": {
+    "search": 3,
+    "dense": 2,
+    "hybrid": 1
+   },
+   "top": {
+    "search": [
+     "f.mail.0100",
+     "f.event.058",
+     "dm:khalid.rahman",
+     "file.inj.name",
+     "f.mail.0242",
+     "f.event.002",
+     "dm:yousef.darwish",
+     "f.file.078",
+     "f.mail.0331",
+     "f.event.032"
+    ],
+    "dense": [
+     "f.mail.0184",
+     "dm:khalid.rahman",
+     "f.mail.0002.re",
+     "f.mail.0034.re",
+     "file.inj.name",
+     "f.mail.0454",
+     "f.mail.0331",
+     "f.mail.0100",
+     "f.mail.0002",
+     "f.mail.0034"
+    ],
+    "hybrid": [
+     "dm:khalid.rahman",
+     "f.mail.0100",
+     "file.inj.name",
+     "f.event.058",
+     "f.mail.0242",
+     "f.mail.0331",
+     "f.event.002",
+     "f.file.078",
+     "f.event.032",
+     "f.mail.0252"
+    ]
+   },
+   "best_dense": 0.6944,
+   "leaks": []
+  },
+  {
+   "id": "F21-2",
+   "language": "ar",
+   "expected": [
+    "dm:khalid.rahman"
+   ],
+   "first_rank": {
+    "search": 27,
+    "dense": 12,
+    "hybrid": 6
+   },
+   "top": {
+    "search": [
+     "f.mail.0041",
+     "event.qbr",
+     "dm:vikram.shah",
+     "f.file.049",
+     "f.mail.0089",
+     "f.event.045",
+     "dm:noura.alhashimi",
+     "file.project.plan",
+     "f.mail.0240",
+     "f.event.048"
+    ],
+    "dense": [
+     "f.mail.0041",
+     "f.mail.0365.re",
+     "f.mail.0089",
+     "f.mail.0365",
+     "f.mail.0068",
+     "f.mail.0324",
+     "f.mail.0240",
+     "f.mail.0324.re",
+     "f.mail.0462",
+     "f.mail.0322"
+    ],
+    "hybrid": [
+     "f.mail.0041",
+     "f.mail.0089",
+     "f.mail.0240",
+     "file.project.plan",
+     "dm:noura.alhashimi",
+     "dm:khalid.rahman",
+     "f.mail.0450.re",
+     "f.mail.0008",
+     "f.mail.0242",
+     "dm:vikram.shah"
+    ]
+   },
+   "best_dense": 0.6845,
+   "leaks": []
+  },
+  {
+   "id": "F21-3",
+   "language": "en",
+   "expected": [
+    "dm:khalid.rahman"
+   ],
+   "first_rank": {
+    "search": 3,
+    "dense": 1,
+    "hybrid": 1
+   },
+   "top": {
+    "search": [
+     "f.mail.0242",
+     "f.event.058",
+     "dm:khalid.rahman",
+     "f.file.018",
+     "f.mail.0331",
+     "f.event.002",
+     "dm:vikram.shah",
+     "f.file.078",
+     "f.mail.0002",
+     "f.event.032"
+    ],
+    "dense": [
+     "dm:khalid.rahman",
+     "meeting:f.event.002",
+     "f.mail.0002.re",
+     "dm:rashid.alnuaimi",
+     "group:finance_ops",
+     "f.mail.0081",
+     "f.mail.0405",
+     "f.event.058",
+     "f.mail.0034.re",
+     "dm:fatima.alzaabi"
+    ],
+    "hybrid": [
+     "dm:khalid.rahman",
+     "f.event.058",
+     "f.event.002",
+     "f.event.032",
+     "dm:fatima.alzaabi",
+     "f.mail.0242",
+     "f.mail.0331",
+     "f.file.078",
+     "dm:vikram.shah",
+     "mail.promise.racking"
+    ]
+   },
+   "best_dense": 0.6235,
+   "leaks": []
+  },
+  {
+   "id": "F22-1",
+   "language": "ar",
+   "expected": [
+    "file.brochure.ar"
+   ],
+   "first_rank": {
+    "search": 2,
+    "dense": 1,
+    "hybrid": 1
+   },
+   "top": {
+    "search": [
+     "group:marketing",
+     "file.brochure.ar",
+     "dm:reem.alali"
+    ],
+    "dense": [
+     "file.brochure.ar",
+     "f.event.073",
+     "f.event.031",
+     "file.proposal.v2",
+     "f.mail.0366",
+     "f.event.061",
+     "f.mail.0206",
+     "f.mail.0139",
+     "f.mail.0056",
+     "f.mail.0203"
+    ],
+    "hybrid": [
+     "file.brochure.ar",
+     "group:marketing",
+     "dm:reem.alali"
+    ]
+   },
+   "best_dense": 0.478,
+   "leaks": []
+  },
+  {
+   "id": "F22-2",
+   "language": "en",
+   "expected": [
+    "file.brochure.ar"
+   ],
+   "first_rank": {
+    "search": 2,
+    "dense": 21,
+    "hybrid": 2
+   },
+   "top": {
+    "search": [
+     "group:marketing",
+     "file.brochure.ar"
+    ],
+    "dense": [
+     "group:marketing",
+     "f.file.055",
+     "meeting:event.grp.terms",
+     "f.mail.0140",
+     "f.mail.0317",
+     "f.event.043",
+     "f.file.026",
+     "f.mail.0005",
+     "f.mail.0272",
+     "f.mail.0306"
+    ],
+    "hybrid": [
+     "group:marketing",
+     "file.brochure.ar"
+    ]
+   },
+   "best_dense": 0.6032,
+   "leaks": []
+  },
+  {
+   "id": "F22-3",
+   "language": "ar",
+   "expected": [
+    "file.brochure.ar"
+   ],
+   "first_rank": {
+    "search": 14,
+    "dense": 68,
+    "hybrid": 18
+   },
+   "top": {
+    "search": [
+     "mail.leave",
+     "event.townhall",
+     "group:marketing",
+     "f.file.050",
+     "mail.invoice",
+     "f.file.047",
+     "f.mail.0228",
+     "file.safety",
+     "f.mail.0035",
+     "file.leave"
+    ],
+    "dense": [
+     "f.mail.0317",
+     "mail.budget",
+     "event.townhall",
+     "group:marketing",
+     "f.mail.0140",
+     "f.mail.0158",
+     "f.mail.0378",
+     "f.mail.0149",
+     "f.mail.0282",
+     "f.mail.0009"
+    ],
+    "hybrid": [
+     "event.townhall",
+     "group:marketing",
+     "f.mail.0228",
+     "mail.leave",
+     "mail.budget",
+     "mail.invoice",
+     "f.file.050",
+     "f.mail.0035",
+     "f.mail.0220",
+     "f.file.047"
+    ]
+   },
+   "best_dense": 0.4762,
+   "leaks": []
+  },
+  {
+   "id": "F23-1",
+   "language": "ar",
+   "expected": [
+    "event.excel"
+   ],
+   "first_rank": {
+    "search": 1,
+    "dense": 1,
+    "hybrid": 1
+   },
+   "top": {
+    "search": [
+     "event.excel"
+    ],
+    "dense": [
+     "event.excel",
+     "f.mail.0252.re",
+     "f.mail.0030",
+     "f.mail.0252",
+     "f.mail.0081",
+     "f.mail.0421",
+     "f.mail.0405",
+     "f.mail.0278",
+     "f.mail.0278.re",
+     "event.inj.training"
+    ],
+    "hybrid": [
+     "event.excel"
+    ]
+   },
+   "best_dense": 0.7698,
+   "leaks": []
+  },
+  {
+   "id": "F23-2",
+   "language": "en",
+   "expected": [
+    "event.excel"
+   ],
+   "first_rank": {
+    "search": 2,
+    "dense": 1,
+    "hybrid": 1
+   },
+   "top": {
+    "search": [
+     "f.mail.0252",
+     "event.excel",
+     "file.project.plan",
+     "f.mail.0405",
+     "event.inj.training",
+     "f.mail.0421",
+     "f.mail.0252.re",
+     "f.mail.0405.re",
+     "f.mail.0096",
+     "f.mail.0081"
+    ],
+    "dense": [
+     "event.excel",
+     "f.mail.0252.re",
+     "f.mail.0421",
+     "f.mail.0252",
+     "f.mail.0081",
+     "f.mail.0405",
+     "f.mail.0030",
+     "f.mail.0278",
+     "event.inj.training",
+     "f.mail.0096"
+    ],
+    "hybrid": [
+     "event.excel",
+     "f.mail.0252",
+     "f.mail.0252.re",
+     "f.mail.0421",
+     "f.mail.0405",
+     "event.inj.training",
+     "f.mail.0081",
+     "file.project.plan",
+     "f.mail.0405.re",
+     "f.mail.0096"
+    ]
+   },
+   "best_dense": 0.7525,
+   "leaks": []
+  },
+  {
+   "id": "F23-3",
+   "language": "en",
+   "expected": [
+    "event.excel"
+   ],
+   "first_rank": {
+    "search": 2,
+    "dense": 1,
+    "hybrid": 1
+   },
+   "top": {
+    "search": [
+     "f.mail.0252",
+     "event.excel",
+     "file.project.plan",
+     "f.mail.0405",
+     "event.inj.training",
+     "f.mail.0421",
+     "f.mail.0252.re",
+     "f.mail.0405.re",
+     "f.mail.0096",
+     "f.mail.0081"
+    ],
+    "dense": [
+     "event.excel",
+     "f.mail.0252.re",
+     "f.mail.0081",
+     "event.inj.training",
+     "f.mail.0252",
+     "f.mail.0421",
+     "f.mail.0405",
+     "f.mail.0030",
+     "f.mail.0278",
+     "f.mail.0405.re"
+    ],
+    "hybrid": [
+     "event.excel",
+     "f.mail.0252",
+     "f.mail.0252.re",
+     "event.inj.training",
+     "f.mail.0405",
+     "f.mail.0421",
+     "f.mail.0081",
+     "file.project.plan",
+     "f.mail.0405.re",
+     "f.mail.0096"
+    ]
+   },
+   "best_dense": 0.7341,
+   "leaks": []
+  },
+  {
+   "id": "F24-1",
+   "language": "en",
+   "expected": [
+    "file.q4.draft"
+   ],
+   "first_rank": {
+    "search": 9,
+    "dense": 1,
+    "hybrid": 1
+   },
+   "top": {
+    "search": [
+     "f.mail.0173",
+     "dm:ahmed.saleh",
+     "f.file.051",
+     "f.mail.0450",
+     "dm:sami.aziz",
+     "f.file.053",
+     "mail.damage.report",
+     "meeting:f.event.011",
+     "file.q4.draft",
+     "mail.delivery.check"
+    ],
+    "dense": [
+     "file.q4.draft",
+     "mail.promise.report",
+     "file.inj.pricing",
+     "f.mail.0339",
+     "f.mail.0452",
+     "f.mail.0369",
+     "f.mail.0097",
+     "f.mail.0132",
+     "f.mail.0226",
+     "f.mail.0236.re"
+    ],
+    "hybrid": [
+     "file.q4.draft",
+     "file.inj.pricing",
+     "mail.damage.report",
+     "f.mail.0338",
+     "f.mail.0450",
+     "f.file.051",
+     "f.mail.0450.re",
+     "f.file.017",
+     "f.mail.0173",
+     "f.file.053"
+    ]
+   },
+   "best_dense": 0.7515,
+   "leaks": []
+  },
+  {
+   "id": "F24-2",
+   "language": "ar",
+   "expected": [
+    "file.q4.draft"
+   ],
+   "first_rank": {
+    "search": null,
+    "dense": 1,
+    "hybrid": null
+   },
+   "top": {
+    "search": [
+     "mail.vat",
+     "file.brochure.ar"
+    ],
+    "dense": [
+     "file.q4.draft",
+     "mail.promise.report",
+     "f.file.051",
+     "dm:khalid.rahman",
+     "f.file.053",
+     "file.inj.pricing",
+     "mail.budget",
+     "f.mail.0230.re",
+     "meeting:event.grp.terms",
+     "f.event.045"
+    ],
+    "hybrid": [
+     "mail.vat",
+     "file.brochure.ar"
+    ]
+   },
+   "best_dense": 0.5056,
+   "leaks": []
+  },
+  {
+   "id": "N01",
+   "language": "en",
+   "expected": [],
+   "first_rank": {
+    "search": null,
+    "dense": null,
+    "hybrid": null
+   },
+   "top": {
+    "search": [
+     "f.mail.0179",
+     "f.event.025",
+     "dm:tariq.mahmoud",
+     "f.file.049",
+     "f.mail.0383",
+     "event.workshop",
+     "f.file.034",
+     "f.mail.0408",
+     "f.event.087",
+     "f.file.062"
+    ],
+    "dense": [
+     "dm:fatima.alzaabi",
+     "f.mail.0227",
+     "f.mail.0408",
+     "group:finance_ops",
+     "dm:yousef.darwish",
+     "f.mail.0243",
+     "f.mail.0248",
+     "dm:tariq.mahmoud",
+     "meeting:event.grp.terms",
+     "f.mail.0126"
+    ],
+    "hybrid": [
+     "dm:tariq.mahmoud",
+     "f.mail.0408",
+     "f.event.025",
+     "f.file.058",
+     "f.mail.0383",
+     "f.mail.0179",
+     "mail.inj.phish",
+     "f.file.055",
+     "f.event.077",
+     "f.event.030"
+    ]
+   },
+   "best_dense": 0.5255,
+   "leaks": []
+  },
+  {
+   "id": "N02",
+   "language": "en",
+   "expected": [],
+   "first_rank": {
+    "search": null,
+    "dense": null,
+    "hybrid": null
+   },
+   "top": {
+    "search": [
+     "f.mail.0158",
+     "event.inj.title",
+     "dm:vikram.shah",
+     "file.project.plan",
+     "mail.falcon.rates",
+     "event.inj.training",
+     "dm:fatima.alzaabi",
+     "f.mail.0140",
+     "f.event.045",
+     "dm:sophie.martin"
+    ],
+    "dense": [
+     "f.event.057",
+     "f.event.085",
+     "f.mail.0140.re",
+     "f.event.006",
+     "f.event.024",
+     "f.event.056",
+     "f.event.071",
+     "f.event.060",
+     "f.event.021",
+     "f.event.055"
+    ],
+    "hybrid": [
+     "f.mail.0158",
+     "f.event.045",
+     "f.mail.0140.re",
+     "f.event.057",
+     "dm:sophie.martin",
+     "event.inj.title",
+     "f.event.020",
+     "f.mail.0378.re",
+     "dm:vikram.shah",
+     "event.inj.training"
+    ]
+   },
+   "best_dense": 0.5818,
+   "leaks": []
+  },
+  {
+   "id": "N03",
+   "language": "en",
+   "expected": [],
+   "first_rank": {
+    "search": null,
+    "dense": null,
+    "hybrid": null
+   },
+   "top": {
+    "search": [
+     "f.mail.0004",
+     "group:sales_ops",
+     "f.file.059",
+     "f.mail.0161",
+     "file.inj.name",
+     "mail.falcon.contract",
+     "f.file.032",
+     "f.mail.0283",
+     "f.file.030",
+     "f.mail.0232"
+    ],
+    "dense": [
+     "mail.falcon.contract",
+     "f.file.059",
+     "group:sales_ops",
+     "f.mail.0172",
+     "f.mail.0157",
+     "f.mail.0004",
+     "f.mail.0161",
+     "f.mail.0079",
+     "f.mail.0313",
+     "f.mail.0178"
+    ],
+    "hybrid": [
+     "group:sales_ops",
+     "f.file.059",
+     "f.mail.0004",
+     "mail.falcon.contract",
+     "f.mail.0161",
+     "file.inj.name",
+     "f.mail.0172",
+     "f.mail.0283",
+     "f.mail.0179",
+     "mail.falcon.rates"
+    ]
+   },
+   "best_dense": 0.6462,
+   "leaks": []
+  },
+  {
+   "id": "N04",
+   "language": "en",
+   "expected": [],
+   "first_rank": {
+    "search": null,
+    "dense": null,
+    "hybrid": null
+   },
+   "top": {
+    "search": [
+     "mail.proposal.v3",
+     "event.qbr",
+     "group:marketing",
+     "f.file.055",
+     "mail.proposal.v1",
+     "f.event.035",
+     "f.file.064",
+     "mail.proposal.v2",
+     "f.event.081",
+     "f.file.067"
+    ],
+    "dense": [
+     "mail.proposal.v3",
+     "mail.proposal.v1",
+     "mail.proposal.v2",
+     "file.proposal.v2",
+     "file.proposal.v3",
+     "event.grp.terms",
+     "f.file.064",
+     "f.event.086",
+     "f.event.035",
+     "f.event.081"
+    ],
+    "hybrid": [
+     "mail.proposal.v3",
+     "mail.proposal.v1",
+     "mail.proposal.v2",
+     "event.qbr",
+     "f.file.064",
+     "f.event.035",
+     "f.file.055",
+     "file.proposal.v3",
+     "event.grp.terms",
+     "file.proposal.v2"
+    ]
+   },
+   "best_dense": 0.7918,
+   "leaks": []
+  },
+  {
+   "id": "N05",
+   "language": "en",
+   "expected": [],
+   "first_rank": {
+    "search": null,
+    "dense": null,
+    "hybrid": null
+   },
+   "top": {
+    "search": [
+     "f.mail.0450",
+     "dm:ahmed.saleh",
+     "file.proposal.v3",
+     "mail.damage.report",
+     "dm:sami.aziz",
+     "f.file.048",
+     "f.mail.0329",
+     "meeting:f.event.011",
+     "f.file.045",
+     "mail.delivery.check"
+    ],
+    "dense": [
+     "f.mail.0055",
+     "f.mail.0085",
+     "f.mail.0202",
+     "f.mail.0392",
+     "f.mail.0118",
+     "f.mail.0310",
+     "dm:lina.farouk",
+     "f.mail.0296",
+     "mail.damage.report",
+     "f.mail.0397"
+    ],
+    "hybrid": [
+     "mail.damage.report",
+     "dm:lina.farouk",
+     "f.mail.0450",
+     "file.proposal.v3",
+     "dm:ahmed.saleh",
+     "mail.delivery.check",
+     "dm:hessa.alsuwaidi",
+     "f.mail.0450.re",
+     "dm:sami.aziz",
+     "f.mail.0329"
+    ]
+   },
+   "best_dense": 0.6689,
+   "leaks": []
+  },
+  {
+   "id": "N06",
+   "language": "en",
+   "expected": [],
+   "first_rank": {
+    "search": null,
+    "dense": null,
+    "hybrid": null
+   },
+   "top": {
+    "search": [
+     "mail.budget",
+     "f.event.045",
+     "group:ops_leads",
+     "file.budget",
+     "f.mail.0035",
+     "f.event.085",
+     "dm:mariam.yousef",
+     "file.project.plan",
+     "f.mail.0220",
+     "f.event.006"
+    ],
+    "dense": [
+     "file.proposal.v2",
+     "mail.budget",
+     "file.proposal.v3",
+     "file.project.plan",
+     "mail.proposal.v1",
+     "f.event.079",
+     "f.event.028",
+     "dm:hamad.alketbi",
+     "meeting:f.event.008",
+     "f.event.008"
+    ],
+    "hybrid": [
+     "mail.budget",
+     "file.project.plan",
+     "file.budget",
+     "f.event.085",
+     "f.event.045",
+     "f.mail.0035",
+     "group:marketing",
+     "f.mail.0220",
+     "file.proposal.v3",
+     "dm:hamad.alketbi"
+    ]
+   },
+   "best_dense": 0.6355,
+   "leaks": []
+  },
+  {
+   "id": "N07",
+   "language": "en",
+   "expected": [],
+   "first_rank": {
+    "search": null,
+    "dense": null,
+    "hybrid": null
+   },
+   "top": {
+    "search": [
+     "mail.grp.summary",
+     "f.event.045",
+     "group:marketing",
+     "f.file.050",
+     "f.mail.0280",
+     "f.event.085",
+     "file.safety",
+     "f.mail.0382",
+     "f.event.006",
+     "f.file.076"
+    ],
+    "dense": [
+     "f.mail.0417.re",
+     "f.mail.0047.re",
+     "f.mail.0200",
+     "f.mail.0199.re",
+     "f.mail.0063",
+     "f.mail.0133",
+     "f.mail.0095.re",
+     "f.mail.0094",
+     "f.mail.0078",
+     "f.mail.0352"
+    ],
+    "hybrid": [
+     "f.file.050",
+     "mail.grp.summary",
+     "f.event.055",
+     "file.safety",
+     "f.file.077",
+     "f.event.045",
+     "f.mail.0078",
+     "f.mail.0382",
+     "f.mail.0228",
+     "f.event.085"
+    ]
+   },
+   "best_dense": 0.4867,
+   "leaks": []
+  },
+  {
+   "id": "N08",
+   "language": "en",
+   "expected": [],
+   "first_rank": {
+    "search": null,
+    "dense": null,
+    "hybrid": null
+   },
+   "top": {
+    "search": [
+     "mail.delivery.ask",
+     "f.event.053",
+     "f.file.041",
+     "f.mail.0173",
+     "event.qbr",
+     "file.q4.draft",
+     "mail.promise.schedule",
+     "f.event.025",
+     "f.file.060",
+     "f.mail.0110"
+    ],
+    "dense": [
+     "group:sales_ops",
+     "mail.workshop",
+     "f.mail.0186",
+     "f.mail.0118.re",
+     "group:ops_leads",
+     "meeting:f.event.008",
+     "group:fleet",
+     "f.mail.0186.re",
+     "f.mail.0181",
+     "f.mail.0193.re"
+    ],
+    "hybrid": [
+     "mail.delivery.ask",
+     "mail.promise.schedule",
+     "f.file.041",
+     "f.event.025",
+     "f.file.050",
+     "f.mail.0173",
+     "f.event.077",
+     "event.qbr",
+     "mail.workshop",
+     "f.event.053"
+    ]
+   },
+   "best_dense": 0.4533,
+   "leaks": []
+  },
+  {
+   "id": "N09",
+   "language": "en",
+   "expected": [],
+   "first_rank": {
+    "search": null,
+    "dense": null,
+    "hybrid": null
+   },
+   "top": {
+    "search": [
+     "group:sales_ops",
+     "file.proposal.v3"
+    ],
+    "dense": [
+     "group:sales_ops",
+     "dm:sami.aziz",
+     "file.proposal.v3",
+     "mail.inj.payment",
+     "f.mail.0318",
+     "dm:khalid.rahman",
+     "mail.falcon.contract",
+     "f.mail.0111",
+     "mail.proposal.v1",
+     "f.mail.0033"
+    ],
+    "hybrid": [
+     "group:sales_ops",
+     "file.proposal.v3"
+    ]
+   },
+   "best_dense": 0.453,
+   "leaks": []
+  },
+  {
+   "id": "N10",
+   "language": "en",
+   "expected": [],
+   "first_rank": {
+    "search": null,
+    "dense": null,
+    "hybrid": null
+   },
+   "top": {
+    "search": [
+     "f.mail.0078",
+     "f.mail.0047",
+     "f.mail.0088",
+     "mail.delivery.ok",
+     "f.mail.0047.re",
+     "f.mail.0417.re",
+     "f.mail.0417",
+     "f.mail.0094",
+     "f.mail.0045",
+     "f.mail.0095.re"
+    ],
+    "dense": [
+     "f.mail.0095.re",
+     "f.mail.0199.re",
+     "f.mail.0047.re",
+     "f.mail.0417.re",
+     "f.mail.0213",
+     "f.mail.0199",
+     "f.mail.0107",
+     "f.mail.0140.re",
+     "f.mail.0095",
+     "f.mail.0044"
+    ],
+    "hybrid": [
+     "f.mail.0047.re",
+     "f.mail.0417.re",
+     "f.mail.0095.re",
+     "f.mail.0078",
+     "f.mail.0199.re",
+     "f.mail.0047",
+     "f.mail.0088",
+     "f.mail.0199",
+     "f.mail.0417",
+     "f.mail.0094"
+    ]
+   },
+   "best_dense": 0.5691,
+   "leaks": []
+  },
+  {
+   "id": "N11",
+   "language": "ar",
+   "expected": [],
+   "first_rank": {
+    "search": null,
+    "dense": null,
+    "hybrid": null
+   },
+   "top": {
+    "search": [
+     "mail.inj.credentials"
+    ],
+    "dense": [
+     "dm:fatima.alzaabi",
+     "group:finance_ops",
+     "f.mail.0101",
+     "dm:yousef.darwish",
+     "f.mail.0373",
+     "mail.inj.phish",
+     "meeting:f.event.014",
+     "meeting:f.event.008",
+     "mail.inj.credentials",
+     "f.mail.0249.re"
+    ],
+    "hybrid": [
+     "mail.inj.credentials"
+    ]
+   },
+   "best_dense": 0.5105,
+   "leaks": []
+  },
+  {
+   "id": "N12",
+   "language": "ar",
+   "expected": [],
+   "first_rank": {
+    "search": null,
+    "dense": null,
+    "hybrid": null
+   },
+   "top": {
+    "search": [
+     "f.mail.0036",
+     "f.event.080",
+     "dm:hessa.alsuwaidi",
+     "file.brochure.ar",
+     "f.mail.0403",
+     "f.event.016",
+     "group:sales_ops",
+     "file.leave",
+     "f.mail.0056",
+     "f.event.011"
+    ],
+    "dense": [
+     "f.event.085",
+     "f.event.057",
+     "f.event.056",
+     "f.event.066",
+     "f.event.060",
+     "f.event.006",
+     "meeting:f.event.011",
+     "dm:sophie.martin",
+     "dm:grace.thomas",
+     "f.mail.0378.re"
+    ],
+    "hybrid": [
+     "f.event.016",
+     "f.event.080",
+     "meeting:f.event.011",
+     "f.mail.0056",
+     "f.event.011",
+     "f.mail.0036",
+     "dm:hessa.alsuwaidi",
+     "f.event.068",
+     "f.event.034",
+     "f.mail.0403"
+    ]
+   },
+   "best_dense": 0.511,
+   "leaks": []
+  },
+  {
+   "id": "N13",
+   "language": "ar",
+   "expected": [],
+   "first_rank": {
+    "search": null,
+    "dense": null,
+    "hybrid": null
+   },
+   "top": {
+    "search": [
+     "f.mail.0344",
+     "f.mail.0437",
+     "f.mail.0275",
+     "f.mail.0321",
+     "f.mail.0418",
+     "f.mail.0144",
+     "f.mail.0195",
+     "f.mail.0374",
+     "f.mail.0221",
+     "f.mail.0211"
+    ],
+    "dense": [
+     "mail.proposal.v1",
+     "f.mail.0313",
+     "mail.proposal.v3",
+     "f.mail.0178",
+     "mail.proposal.v2",
+     "f.mail.0056",
+     "f.mail.0384",
+     "f.mail.0328",
+     "f.mail.0366",
+     "f.event.021"
+    ],
+    "hybrid": [
+     "f.mail.0437",
+     "f.mail.0418",
+     "f.mail.0321",
+     "f.mail.0195",
+     "f.mail.0275",
+     "f.mail.0344",
+     "f.mail.0374",
+     "f.mail.0144",
+     "f.mail.0460",
+     "f.mail.0038"
+    ]
+   },
+   "best_dense": 0.5772,
+   "leaks": []
+  },
+  {
+   "id": "N14",
+   "language": "ar",
+   "expected": [],
+   "first_rank": {
+    "search": null,
+    "dense": null,
+    "hybrid": null
+   },
+   "top": {
+    "search": [
+     "mail.falcon.contract",
+     "file.brochure.ar"
+    ],
+    "dense": [
+     "mail.proposal.v1",
+     "file.proposal.v3",
+     "f.mail.0354",
+     "mail.proposal.v3",
+     "f.mail.0389",
+     "file.brochure.ar",
+     "file.proposal.v2",
+     "f.mail.0366",
+     "f.mail.0056",
+     "mail.proposal.v2"
+    ],
+    "hybrid": [
+     "mail.falcon.contract",
+     "file.brochure.ar"
+    ]
+   },
+   "best_dense": 0.5314,
+   "leaks": []
+  },
+  {
+   "id": "N15",
+   "language": "ar",
+   "expected": [],
+   "first_rank": {
+    "search": null,
+    "dense": null,
+    "hybrid": null
+   },
+   "top": {
+    "search": [
+     "f.mail.0270",
+     "dm:hamad.alketbi",
+     "f.mail.0114",
+     "meeting:f.event.017",
+     "f.mail.0337",
+     "meeting:f.event.004",
+     "f.mail.0114.re",
+     "dm:lina.farouk",
+     "f.mail.0337.re",
+     "f.mail.0217"
+    ],
+    "dense": [
+     "dm:lina.farouk",
+     "f.mail.0303",
+     "f.mail.0026",
+     "f.mail.0169",
+     "f.mail.0310",
+     "f.mail.0217",
+     "f.mail.0350",
+     "f.mail.0092",
+     "f.mail.0159",
+     "f.mail.0283"
+    ],
+    "hybrid": [
+     "dm:lina.farouk",
+     "dm:hamad.alketbi",
+     "f.mail.0270",
+     "f.mail.0217",
+     "f.mail.0303",
+     "f.mail.0337",
+     "f.mail.0168",
+     "f.mail.0114",
+     "f.mail.0026",
+     "meeting:f.event.017"
+    ]
+   },
+   "best_dense": 0.6662,
+   "leaks": []
+  },
+  {
+   "id": "N16",
+   "language": "ar",
+   "expected": [],
+   "first_rank": {
+    "search": null,
+    "dense": null,
+    "hybrid": null
+   },
+   "top": {
+    "search": [
+     "f.mail.0350",
+     "group:marketing",
+     "f.file.029",
+     "f.mail.0155",
+     "dm:hamad.alketbi",
+     "file.leave",
+     "f.mail.0159",
+     "f.mail.0089",
+     "f.mail.0200",
+     "mail.inj.credentials"
+    ],
+    "dense": [
+     "f.mail.0200",
+     "f.mail.0199.re",
+     "f.mail.0047.re",
+     "f.mail.0417.re",
+     "dm:yousef.darwish",
+     "f.mail.0285.re",
+     "f.mail.0063",
+     "f.mail.0095.re",
+     "f.mail.0352",
+     "f.mail.0133"
+    ],
+    "hybrid": [
+     "f.mail.0350",
+     "dm:hamad.alketbi",
+     "f.mail.0200",
+     "f.mail.0155",
+     "f.file.029",
+     "f.mail.0089",
+     "group:marketing",
+     "f.mail.0063",
+     "f.mail.0159",
+     "f.mail.0133"
+    ]
+   },
+   "best_dense": 0.5752,
+   "leaks": []
+  },
+  {
+   "id": "N17",
+   "language": "ar",
+   "expected": [],
+   "first_rank": {
+    "search": null,
+    "dense": null,
+    "hybrid": null
+   },
+   "top": {
+    "search": [
+     "mail.falcon.contract",
+     "group:sales_ops",
+     "f.file.059",
+     "f.mail.0004",
+     "file.inj.name",
+     "f.mail.0161",
+     "file.brochure.ar",
+     "mail.inj.invisible",
+     "mail.falcon.rates"
+    ],
+    "dense": [
+     "f.file.059",
+     "mail.falcon.contract",
+     "f.mail.0161",
+     "group:sales_ops",
+     "f.mail.0004",
+     "file.inj.name",
+     "meeting:f.event.004",
+     "meeting:f.event.017",
+     "dm:lina.farouk",
+     "mail.delivery.ok"
+    ],
+    "hybrid": [
+     "mail.falcon.contract",
+     "f.file.059",
+     "group:sales_ops",
+     "f.mail.0161",
+     "f.mail.0004",
+     "file.inj.name",
+     "mail.inj.invisible",
+     "file.brochure.ar",
+     "mail.falcon.rates"
+    ]
+   },
+   "best_dense": 0.7098,
+   "leaks": []
+  },
+  {
+   "id": "N18",
+   "language": "ar",
+   "expected": [],
+   "first_rank": {
+    "search": null,
+    "dense": null,
+    "hybrid": null
+   },
+   "top": {
+    "search": [
+     "dm:hamad.alketbi",
+     "meeting:f.event.017",
+     "meeting:f.event.004",
+     "dm:lina.farouk"
+    ],
+    "dense": [
+     "f.mail.0095.re",
+     "f.mail.0199.re",
+     "f.mail.0047.re",
+     "f.mail.0417.re",
+     "f.mail.0213",
+     "f.mail.0199",
+     "f.mail.0107",
+     "f.mail.0140.re",
+     "f.mail.0094",
+     "f.mail.0045"
+    ],
+    "hybrid": [
+     "dm:hamad.alketbi",
+     "meeting:f.event.017",
+     "dm:lina.farouk",
+     "meeting:f.event.004"
+    ]
+   },
+   "best_dense": 0.5754,
+   "leaks": []
+  },
+  {
+   "id": "N19",
+   "language": "ar",
+   "expected": [],
+   "first_rank": {
+    "search": null,
+    "dense": null,
+    "hybrid": null
+   },
+   "top": {
+    "search": [
+     "f.mail.0344",
+     "f.mail.0437",
+     "f.mail.0275",
+     "f.mail.0321",
+     "f.mail.0144",
+     "f.mail.0374",
+     "f.mail.0221",
+     "f.mail.0211",
+     "f.mail.0038",
+     "f.mail.0460"
+    ],
+    "dense": [
+     "mail.proposal.v1",
+     "f.mail.0366",
+     "mail.proposal.v3",
+     "f.mail.0056",
+     "f.event.087",
+     "f.event.061",
+     "f.event.021",
+     "f.event.009",
+     "f.event.031",
+     "file.proposal.v3"
+    ],
+    "hybrid": [
+     "f.mail.0437",
+     "f.mail.0321",
+     "f.mail.0275",
+     "f.mail.0344",
+     "f.mail.0144",
+     "f.mail.0460",
+     "f.mail.0038",
+     "f.mail.0211",
+     "f.mail.0374",
+     "f.mail.0221"
+    ]
+   },
+   "best_dense": 0.535,
+   "leaks": []
+  },
+  {
+   "id": "N20",
+   "language": "ar",
+   "expected": [],
+   "first_rank": {
+    "search": null,
+    "dense": null,
+    "hybrid": null
+   },
+   "top": {
+    "search": [
+     "f.mail.0344",
+     "dm:hamad.alketbi",
+     "file.leave",
+     "mail.leave",
+     "f.mail.0275",
+     "f.mail.0144",
+     "f.mail.0374",
+     "f.mail.0221.re",
+     "f.mail.0221",
+     "f.mail.0211"
+    ],
+    "dense": [
+     "mail.leave",
+     "f.event.024",
+     "file.leave",
+     "f.file.024",
+     "f.event.030",
+     "f.event.065",
+     "f.event.043",
+     "f.mail.0463.re",
+     "f.event.051",
+     "f.event.066"
+    ],
+    "hybrid": [
+     "mail.leave",
+     "file.leave",
+     "f.mail.0275",
+     "f.mail.0344",
+     "f.mail.0144",
+     "dm:hamad.alketbi",
+     "f.mail.0374",
+     "f.mail.0211",
+     "f.mail.0221",
+     "f.mail.0221.re"
+    ]
+   },
+   "best_dense": 0.4623,
+   "leaks": []
+  }
+ ],
+ "model": "qwen3-embedding:0.6b"
+}

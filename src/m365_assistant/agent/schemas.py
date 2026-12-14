@@ -1,0 +1,53 @@
+"""Structured outputs that feed code (03 §7). The model returns JSON matching these; code validates it."""
+
+from __future__ import annotations
+
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+Intent = Literal[
+    "briefing",
+    "meeting_prep",
+    "find",
+    "ask",
+    "summarise",
+    "draft_email",
+    "meeting_create",
+    "meeting_update",
+    "meeting_cancel",
+    "invite_response",
+    "chat_message",
+    "task",
+    "followups",
+    "memory",
+    "help",
+    "other",
+]
+INTENTS: tuple[str, ...] = Intent.__args__  # type: ignore[attr-defined]
+Source = Literal["mail", "files", "chats", "calendar"]
+
+
+class RequestPlan(BaseModel):
+    """What the user wants, in their own words. Code resolves names, times and items; the model never outputs IDs."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    intent: Intent
+    language: Literal["en", "ar"]
+    people: list[str] = Field(default_factory=list, max_length=10)
+    time_phrase: str | None = None
+    sources: list[Source] = Field(default_factory=list)
+    keywords: list[str] = Field(default_factory=list, max_length=8)
+    target: str | None = None
+    confidence: float = Field(ge=0, le=1)
+
+
+class EmailDraft(BaseModel):
+    """An email body. Recipients and subject are set by code, never by the model."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    body: str = Field(min_length=1, max_length=6000)
+    missing: list[str] = Field(default_factory=list, max_length=10)
+    tone: Literal["formal", "neutral", "friendly"]

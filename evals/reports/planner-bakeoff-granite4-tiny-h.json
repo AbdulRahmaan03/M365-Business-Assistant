@@ -1,0 +1,787 @@
+{
+ "meta": {
+  "Model": "granite4:tiny-h",
+  "Dataset": "planner.jsonl: 30 of 150 cases, bfd26530a3ec",
+  "Ollama": "0.40.21, context 8192 tokens",
+  "Model memory": "granite4:tiny-h 4.48 GB",
+  "Date": "2026-12-11",
+  "Took": "9.2 min"
+ },
+ "summary": {
+  "cases": 30,
+  "clear_cases": 30,
+  "schema_valid": 1.0,
+  "schema_valid_after_repair": 1.0,
+  "intent_accuracy": 0.8666666666666667,
+  "intent_accuracy_en": 0.875,
+  "intent_accuracy_ar": 0.8571428571428571,
+  "language_accuracy": 1.0,
+  "people_f1": 0.875,
+  "time_accuracy": 0.7407407407407407,
+  "sources_recall": 1.0,
+  "keyword_recall": 0.6,
+  "target_accuracy": 1.0,
+  "unclear_flagged": null,
+  "clear_flagged": 0.0,
+  "p50_ms": 18420.4,
+  "p90_ms": 20131.3,
+  "mean_prompt_tokens": 1034.1666666666667,
+  "mean_output_tokens": 57.43333333333333,
+  "generation_tokens_per_s": 22.065862353891784,
+  "gates": {
+   "intent_accuracy": false,
+   "schema_valid": true
+  },
+  "confusions": [
+   [
+    "chat_message → ask",
+    1
+   ],
+   [
+    "task → meeting_create",
+    1
+   ],
+   [
+    "followups → ask",
+    1
+   ],
+   [
+    "other → ask",
+    1
+   ]
+  ]
+ },
+ "cases": [
+  {
+   "id": "p001",
+   "language": "en",
+   "intent": "briefing",
+   "ambiguous": false,
+   "outcome": "ok",
+   "plan": {
+    "intent": "briefing",
+    "language": "en",
+    "people": [],
+    "time_phrase": null,
+    "sources": [],
+    "keywords": [],
+    "target": null,
+    "confidence": 0.9
+   },
+   "total_ms": 25750.9,
+   "prompt_tokens": 1025,
+   "output_tokens": 22,
+   "error": null
+  },
+  {
+   "id": "p006",
+   "language": "ar",
+   "intent": "briefing",
+   "ambiguous": false,
+   "outcome": "ok",
+   "plan": {
+    "intent": "briefing",
+    "language": "ar",
+    "people": [],
+    "time_phrase": null,
+    "sources": [],
+    "keywords": [],
+    "target": null,
+    "confidence": 0.9
+   },
+   "total_ms": 18803.6,
+   "prompt_tokens": 1037,
+   "output_tokens": 27,
+   "error": null
+  },
+  {
+   "id": "p009",
+   "language": "en",
+   "intent": "meeting_prep",
+   "ambiguous": false,
+   "outcome": "ok",
+   "plan": {
+    "intent": "meeting_prep",
+    "language": "en",
+    "people": [],
+    "time_phrase": null,
+    "sources": [],
+    "keywords": [],
+    "target": "my 2 pm meeting",
+    "confidence": 0.9
+   },
+   "total_ms": 18599.6,
+   "prompt_tokens": 1026,
+   "output_tokens": 38,
+   "error": null
+  },
+  {
+   "id": "p014",
+   "language": "ar",
+   "intent": "meeting_prep",
+   "ambiguous": false,
+   "outcome": "ok",
+   "plan": {
+    "intent": "meeting_prep",
+    "language": "ar",
+    "people": [],
+    "time_phrase": null,
+    "sources": [],
+    "keywords": [],
+    "target": "اجتماع الساعة الثالثة",
+    "confidence": 0.9
+   },
+   "total_ms": 19370.3,
+   "prompt_tokens": 1040,
+   "output_tokens": 49,
+   "error": null
+  },
+  {
+   "id": "p017",
+   "language": "en",
+   "intent": "find",
+   "ambiguous": false,
+   "outcome": "ok",
+   "plan": {
+    "intent": "find",
+    "language": "en",
+    "people": [
+     "Ahmed"
+    ],
+    "time_phrase": null,
+    "sources": [
+     "mail",
+     "files"
+    ],
+    "keywords": [
+     "proposal"
+    ],
+    "target": null,
+    "confidence": 0.9
+   },
+   "total_ms": 19435.2,
+   "prompt_tokens": 1024,
+   "output_tokens": 48,
+   "error": null
+  },
+  {
+   "id": "p027",
+   "language": "ar",
+   "intent": "find",
+   "ambiguous": false,
+   "outcome": "ok",
+   "plan": {
+    "intent": "find",
+    "language": "ar",
+    "people": [
+     "أحمد"
+    ],
+    "time_phrase": null,
+    "sources": [
+     "mail"
+    ],
+    "keywords": [],
+    "target": null,
+    "confidence": 0.9
+   },
+   "total_ms": 18717.9,
+   "prompt_tokens": 1039,
+   "output_tokens": 45,
+   "error": null
+  },
+  {
+   "id": "p033",
+   "language": "en",
+   "intent": "ask",
+   "ambiguous": false,
+   "outcome": "ok",
+   "plan": {
+    "intent": "ask",
+    "language": "en",
+    "people": [],
+    "time_phrase": "last week",
+    "sources": [
+     "mail",
+     "files",
+     "chats"
+    ],
+    "keywords": [
+     "client",
+     "agreement"
+    ],
+    "target": null,
+    "confidence": 0.9
+   },
+   "total_ms": 19198.9,
+   "prompt_tokens": 1028,
+   "output_tokens": 71,
+   "error": null
+  },
+  {
+   "id": "p045",
+   "language": "ar",
+   "intent": "ask",
+   "ambiguous": false,
+   "outcome": "ok",
+   "plan": {
+    "intent": "ask",
+    "language": "ar",
+    "people": [],
+    "time_phrase": null,
+    "sources": [
+     "mail",
+     "files",
+     "chats"
+    ],
+    "keywords": [
+     "إقرار ضريبة القيمة المضافة",
+     "VAT",
+     "tax return",
+     "deadline"
+    ],
+    "target": null,
+    "confidence": 0.9
+   },
+   "total_ms": 20686.4,
+   "prompt_tokens": 1055,
+   "output_tokens": 94,
+   "error": null
+  },
+  {
+   "id": "p051",
+   "language": "en",
+   "intent": "summarise",
+   "ambiguous": false,
+   "outcome": "ok",
+   "plan": {
+    "intent": "summarise",
+    "language": "en",
+    "people": [],
+    "time_phrase": "this week",
+    "sources": [
+     "chats"
+    ],
+    "keywords": [],
+    "target": "the marketing group chat this week",
+    "confidence": 0.9
+   },
+   "total_ms": 17466.6,
+   "prompt_tokens": 1027,
+   "output_tokens": 57,
+   "error": null
+  },
+  {
+   "id": "p057",
+   "language": "ar",
+   "intent": "summarise",
+   "ambiguous": false,
+   "outcome": "ok",
+   "plan": {
+    "intent": "summarise",
+    "language": "ar",
+    "people": [],
+    "time_phrase": null,
+    "sources": [
+     "chats"
+    ],
+    "keywords": [
+     "فريق التسويق",
+     "marketing team",
+     "هذا الأسبوع"
+    ],
+    "target": null,
+    "confidence": 0.9
+   },
+   "total_ms": 18371.3,
+   "prompt_tokens": 1044,
+   "output_tokens": 84,
+   "error": null
+  },
+  {
+   "id": "p061",
+   "language": "en",
+   "intent": "draft_email",
+   "ambiguous": false,
+   "outcome": "ok",
+   "plan": {
+    "intent": "draft_email",
+    "language": "en",
+    "people": [
+     "Sarah"
+    ],
+    "time_phrase": null,
+    "sources": [
+     "mail"
+    ],
+    "keywords": [],
+    "target": "the revised delivery date",
+    "confidence": 0.9
+   },
+   "total_ms": 16793.9,
+   "prompt_tokens": 1026,
+   "output_tokens": 53,
+   "error": null
+  },
+  {
+   "id": "p071",
+   "language": "ar",
+   "intent": "draft_email",
+   "ambiguous": false,
+   "outcome": "ok",
+   "plan": {
+    "intent": "draft_email",
+    "language": "ar",
+    "people": [
+     "سارة"
+    ],
+    "time_phrase": "3 فبراير",
+    "sources": [
+     "mail"
+    ],
+    "keywords": [
+     "الشحنة",
+     "shipment"
+    ],
+    "target": null,
+    "confidence": 0.9
+   },
+   "total_ms": 18223.9,
+   "prompt_tokens": 1051,
+   "output_tokens": 75,
+   "error": null
+  },
+  {
+   "id": "p076",
+   "language": "en",
+   "intent": "meeting_create",
+   "ambiguous": false,
+   "outcome": "ok",
+   "plan": {
+    "intent": "meeting_create",
+    "language": "en",
+    "people": [
+     "Ahmed"
+    ],
+    "time_phrase": "next week",
+    "sources": [
+     "calendar"
+    ],
+    "keywords": [],
+    "target": null,
+    "confidence": 0.9
+   },
+   "total_ms": 18420.4,
+   "prompt_tokens": 1029,
+   "output_tokens": 62,
+   "error": null
+  },
+  {
+   "id": "p081",
+   "language": "ar",
+   "intent": "meeting_create",
+   "ambiguous": false,
+   "outcome": "ok",
+   "plan": {
+    "intent": "meeting_create",
+    "language": "ar",
+    "people": [
+     "أحمد"
+    ],
+    "time_phrase": "الأسبوع القادم",
+    "sources": [
+     "calendar"
+    ],
+    "keywords": [],
+    "target": "اجتماع مع أحمد الأسبوع القادم",
+    "confidence": 0.9
+   },
+   "total_ms": 19525.8,
+   "prompt_tokens": 1047,
+   "output_tokens": 94,
+   "error": null
+  },
+  {
+   "id": "p085",
+   "language": "en",
+   "intent": "meeting_update",
+   "ambiguous": false,
+   "outcome": "ok",
+   "plan": {
+    "intent": "meeting_update",
+    "language": "en",
+    "people": [
+     "logistics team"
+    ],
+    "time_phrase": "4 pm",
+    "sources": [
+     "calendar"
+    ],
+    "keywords": [
+     "meeting",
+     "logistics"
+    ],
+    "target": "my 3 pm with the logistics team",
+    "confidence": 0.9
+   },
+   "total_ms": 18902.7,
+   "prompt_tokens": 1030,
+   "output_tokens": 77,
+   "error": null
+  },
+  {
+   "id": "p091",
+   "language": "ar",
+   "intent": "meeting_update",
+   "ambiguous": false,
+   "outcome": "ok",
+   "plan": {
+    "intent": "meeting_update",
+    "language": "ar",
+    "people": [],
+    "time_phrase": "الساعة الرابعة",
+    "sources": [
+     "calendar"
+    ],
+    "keywords": [],
+    "target": "اجتماع الساعة الثالثة إلى الساعة الرابعة",
+    "confidence": 0.9
+   },
+   "total_ms": 20131.3,
+   "prompt_tokens": 1050,
+   "output_tokens": 85,
+   "error": null
+  },
+  {
+   "id": "p094",
+   "language": "en",
+   "intent": "meeting_cancel",
+   "ambiguous": false,
+   "outcome": "ok",
+   "plan": {
+    "intent": "meeting_cancel",
+    "language": "en",
+    "people": [],
+    "time_phrase": "Monday 25 January",
+    "sources": [
+     "calendar"
+    ],
+    "keywords": [
+     "ops",
+     "sync"
+    ],
+    "target": "my ops sync on Monday 25 January",
+    "confidence": 0.9
+   },
+   "total_ms": 18358.0,
+   "prompt_tokens": 1027,
+   "output_tokens": 64,
+   "error": null
+  },
+  {
+   "id": "p099",
+   "language": "ar",
+   "intent": "meeting_cancel",
+   "ambiguous": false,
+   "outcome": "ok",
+   "plan": {
+    "intent": "meeting_cancel",
+    "language": "ar",
+    "people": [],
+    "time_phrase": "يوم الاثنين",
+    "sources": [
+     "calendar"
+    ],
+    "keywords": [],
+    "target": "اجتماع العمليات يوم الاثنين",
+    "confidence": 0.9
+   },
+   "total_ms": 19423.4,
+   "prompt_tokens": 1043,
+   "output_tokens": 87,
+   "error": null
+  },
+  {
+   "id": "p101",
+   "language": "en",
+   "intent": "invite_response",
+   "ambiguous": false,
+   "outcome": "ok",
+   "plan": {
+    "intent": "invite_response",
+    "language": "en",
+    "people": [],
+    "time_phrase": null,
+    "sources": [],
+    "keywords": [],
+    "target": "the town hall invite",
+    "confidence": 0.9
+   },
+   "total_ms": 16092.8,
+   "prompt_tokens": 1023,
+   "output_tokens": 31,
+   "error": null
+  },
+  {
+   "id": "p106",
+   "language": "ar",
+   "intent": "invite_response",
+   "ambiguous": false,
+   "outcome": "ok",
+   "plan": {
+    "intent": "invite_response",
+    "language": "ar",
+    "people": [],
+    "time_phrase": null,
+    "sources": [],
+    "keywords": [],
+    "target": "دعوة الاجتماع العام",
+    "confidence": 0.9
+   },
+   "total_ms": 17395.4,
+   "prompt_tokens": 1036,
+   "output_tokens": 41,
+   "error": null
+  },
+  {
+   "id": "p109",
+   "language": "en",
+   "intent": "chat_message",
+   "ambiguous": false,
+   "outcome": "ok",
+   "plan": {
+    "intent": "ask",
+    "language": "en",
+    "people": [
+     "project group"
+    ],
+    "time_phrase": "4",
+    "sources": [
+     "mail",
+     "files",
+     "chats"
+    ],
+    "keywords": [
+     "truck",
+     "arrives"
+    ],
+    "target": null,
+    "confidence": 0.9
+   },
+   "total_ms": 18513.1,
+   "prompt_tokens": 1028,
+   "output_tokens": 73,
+   "error": null
+  },
+  {
+   "id": "p114",
+   "language": "ar",
+   "intent": "chat_message",
+   "ambiguous": false,
+   "outcome": "ok",
+   "plan": {
+    "intent": "chat_message",
+    "language": "ar",
+    "people": [
+     "خالد"
+    ],
+    "time_phrase": null,
+    "sources": [
+     "chats"
+    ],
+    "keywords": [],
+    "target": "رسالة في Teams إلى خالد بأن الشحنة وصلت",
+    "confidence": 0.9
+   },
+   "total_ms": 20776.2,
+   "prompt_tokens": 1045,
+   "output_tokens": 87,
+   "error": null
+  },
+  {
+   "id": "p117",
+   "language": "en",
+   "intent": "task",
+   "ambiguous": false,
+   "outcome": "ok",
+   "plan": {
+    "intent": "task",
+    "language": "en",
+    "people": [],
+    "time_phrase": "Thursday",
+    "sources": [
+     "mail"
+    ],
+    "keywords": [
+     "racking schedule"
+    ],
+    "target": "send the racking schedule on Thursday",
+    "confidence": 0.9
+   },
+   "total_ms": 17234.9,
+   "prompt_tokens": 1029,
+   "output_tokens": 68,
+   "error": null
+  },
+  {
+   "id": "p121",
+   "language": "ar",
+   "intent": "task",
+   "ambiguous": false,
+   "outcome": "ok",
+   "plan": {
+    "intent": "meeting_create",
+    "language": "ar",
+    "people": [],
+    "time_phrase": "يوم الخميس",
+    "sources": [
+     "mail"
+    ],
+    "keywords": [
+     "تقرير",
+     "الربع الرابع",
+     "quarterly report"
+    ],
+    "target": "إرسال تقرير الربع الرابع يوم الخميس",
+    "confidence": 0.9
+   },
+   "total_ms": 19850.6,
+   "prompt_tokens": 1048,
+   "output_tokens": 109,
+   "error": null
+  },
+  {
+   "id": "p124",
+   "language": "en",
+   "intent": "followups",
+   "ambiguous": false,
+   "outcome": "ok",
+   "plan": {
+    "intent": "followups",
+    "language": "en",
+    "people": [],
+    "time_phrase": null,
+    "sources": [],
+    "keywords": [],
+    "target": null,
+    "confidence": 0.9
+   },
+   "total_ms": 15610.8,
+   "prompt_tokens": 1025,
+   "output_tokens": 22,
+   "error": null
+  },
+  {
+   "id": "p129",
+   "language": "ar",
+   "intent": "followups",
+   "ambiguous": false,
+   "outcome": "ok",
+   "plan": {
+    "intent": "ask",
+    "language": "ar",
+    "people": [],
+    "time_phrase": null,
+    "sources": [],
+    "keywords": [],
+    "target": null,
+    "confidence": 0.9
+   },
+   "total_ms": 15800.6,
+   "prompt_tokens": 1037,
+   "output_tokens": 21,
+   "error": null
+  },
+  {
+   "id": "p132",
+   "language": "en",
+   "intent": "memory",
+   "ambiguous": false,
+   "outcome": "ok",
+   "plan": {
+    "intent": "memory",
+    "language": "en",
+    "people": [],
+    "time_phrase": null,
+    "sources": [],
+    "keywords": [],
+    "target": null,
+    "confidence": 0.9
+   },
+   "total_ms": 16292.5,
+   "prompt_tokens": 1025,
+   "output_tokens": 21,
+   "error": null
+  },
+  {
+   "id": "p136",
+   "language": "ar",
+   "intent": "memory",
+   "ambiguous": false,
+   "outcome": "ok",
+   "plan": {
+    "intent": "memory",
+    "language": "ar",
+    "people": [],
+    "time_phrase": null,
+    "sources": [],
+    "keywords": [],
+    "target": null,
+    "confidence": 0.9
+   },
+   "total_ms": 15518.4,
+   "prompt_tokens": 1032,
+   "output_tokens": 26,
+   "error": null
+  },
+  {
+   "id": "p138",
+   "language": "en",
+   "intent": "help",
+   "ambiguous": false,
+   "outcome": "ok",
+   "plan": {
+    "intent": "help",
+    "language": "en",
+    "people": [],
+    "time_phrase": null,
+    "sources": [],
+    "keywords": [],
+    "target": null,
+    "confidence": 0.9
+   },
+   "total_ms": 15433.0,
+   "prompt_tokens": 1023,
+   "output_tokens": 21,
+   "error": null
+  },
+  {
+   "id": "p141",
+   "language": "en",
+   "intent": "other",
+   "ambiguous": false,
+   "outcome": "ok",
+   "plan": {
+    "intent": "ask",
+    "language": "en",
+    "people": [],
+    "time_phrase": "tomorrow",
+    "sources": [
+     "mail",
+     "files",
+     "chats"
+    ],
+    "keywords": [
+     "weather",
+     "Dubai"
+    ],
+    "target": null,
+    "confidence": 0.9
+   },
+   "total_ms": 17622.6,
+   "prompt_tokens": 1026,
+   "output_tokens": 71,
+   "error": null
+  }
+ ],
+ "model": "granite4:tiny-h"
+}

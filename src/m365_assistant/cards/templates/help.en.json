@@ -1,0 +1,36 @@
+{
+  "type": "AdaptiveCard",
+  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+  "version": "1.5",
+  "body": [
+    { "type": "TextBlock", "text": "M365 Business Assistant", "weight": "Bolder", "size": "Large", "wrap": true },
+    {
+      "type": "TextBlock",
+      "text": "Phase 0 preview. I repeat what you say, so the chat and cards can be tested. Synthetic data only.",
+      "isSubtle": true,
+      "wrap": true
+    },
+    { "type": "TextBlock", "text": "Coming next", "weight": "Bolder", "spacing": "Medium", "wrap": true },
+    {
+      "type": "FactSet",
+      "facts": [
+        { "title": "brief me", "value": "Today's briefing (Phase 1)" },
+        { "title": "find the latest proposal from Ahmed", "value": "Search with sources (Phase 2)" },
+        { "title": "prep my next meeting", "value": "Meeting prep (Phase 2)" },
+        { "title": "reply to Sarah confirming the date", "value": "Drafts that send only after you approve (Phase 3)" },
+        { "title": "what did I promise this week?", "value": "Follow-ups (Phase 3)" }
+      ]
+    },
+    { "type": "TextBlock", "text": "Try now", "weight": "Bolder", "spacing": "Medium", "wrap": true },
+    {
+      "type": "FactSet",
+      "facts": [
+        { "title": "help", "value": "This card" },
+        { "title": "test card", "value": "A card that changes when you press its buttons" },
+        { "title": "test streaming", "value": "A reply that arrives in pieces" },
+        { "title": "anything else", "value": "I repeat it back" }
+      ]
+    }
+  ],
+  "actions": [{ "type": "Action.Execute", "title": "العربية", "verb": "help", "data": { "language": "ar" } }]
+}
