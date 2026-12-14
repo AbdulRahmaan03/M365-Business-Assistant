@@ -2,15 +2,21 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from microsoft_teams.api import AdaptiveCardActionCardResponse, AdaptiveCardActionErrorResponse, MessageActivityInput
 from microsoft_teams.cards import AdaptiveCard
 
 from m365_assistant.cards import builders
+from m365_assistant.identity import SignIn, TokenStore
 from m365_assistant.teams import handlers
+from tests.fakes import FakeAuth, FakeIdentityStore
+from tests.unit.test_identity import TENANT, Clock, real_settings
 
 
 class FakeStream:
@@ -118,3 +124,114 @@ async def test_bad_clicks_are_refused(verb: str | None, data: dict[str, Any] | N
     response = await click(verb, data)
     assert isinstance(response, AdaptiveCardActionErrorResponse)
     assert response.status_code == 400
+
+
+# -- sign-in (Phase 1, DATA_MODE=real) --------------------------------------------------------------------------
+
+
+class SignedInContext(FakeContext):
+    """A context from a Teams user, as the Playground sends it."""
+
+    def __init__(self, user_id: str | None = "playground-user-1", aad: str | None = None, **kwargs: Any) -> None:
+        super().__init__(**kwargs)
+        self.activity.from_ = SimpleNamespace(id=user_id, aad_object_id=aad)
+
+
+@pytest.fixture
+def real(tmp_path: Path) -> SimpleNamespace:
+    clock = Clock()
+    store, auth, tokens = FakeIdentityStore(clock), FakeAuth(TENANT), TokenStore(tmp_path)
+    sign_in = SignIn(real_settings(), store, auth, tokens, now=clock)
+    return SimpleNamespace(handlers=handlers.Handlers(sign_in), sign_in=sign_in, store=store)
+
+
+async def sign_in_playground_user(real: SimpleNamespace) -> None:
+    code = parse_qs(urlsplit(await real.sign_in.link_url("playground-user-1")).query)["link"][0]
+    auth_uri, key = await real.sign_in.begin(code)
+    state = parse_qs(urlsplit(auth_uri).query)["state"][0]
+    await real.sign_in.complete({"code": "c", "state": state}, key)
+
+
+def sign_in_link(card: AdaptiveCard) -> str:
+    (open_url,) = [a for a in dump(card)["actions"] if a["type"] == "Action.OpenUrl"]
+    return open_url["url"]
+
+
+async def test_strangers_get_the_sign_in_card(real: SimpleNamespace) -> None:
+    ctx = SignedInContext(text="brief me")
+    await real.handlers.on_message(ctx)
+    (sent,) = ctx.sent
+    assert builders.is_sign_in_url(sign_in_link(sent))
+    assert dump(sent)["body"][0]["text"] == "Sign in to Microsoft 365"
+    (code,) = real.store.codes.values()
+    assert code["teams_id"] == "playground-user-1"
+
+
+async def test_the_sign_in_card_in_arabic(real: SimpleNamespace) -> None:
+    ctx = SignedInContext(text="تسجيل الدخول")
+    await real.handlers.on_message(ctx)
+    (sent,) = ctx.sent
+    assert dump(sent)["rtl"] is True
+
+
+async def test_help_works_before_sign_in(real: SimpleNamespace) -> None:
+    ctx = SignedInContext(text="help")
+    await real.handlers.on_message(ctx)
+    (sent,) = ctx.sent
+    assert dump(sent) == builders.help_card("en")
+
+
+async def test_signed_in_users_are_answered(real: SimpleNamespace) -> None:
+    await sign_in_playground_user(real)
+    ctx = SignedInContext(text="hello")
+    await real.handlers.on_message(ctx)
+    (sent,) = ctx.sent
+    assert sent.text.startswith("You said: hello")
+
+    ctx = SignedInContext(text="sign in")
+    await real.handlers.on_message(ctx)
+    (card,) = ctx.sent
+    assert dump(card) == builders.signed_in_card("en", "Pilot User")
+
+
+async def test_the_check_button(real: SimpleNamespace) -> None:
+    ctx = SignedInContext(verb="signIn.check", data={"language": "en"})
+    not_yet = await real.handlers.on_card_action(ctx)
+    assert builders.SIGN_IN_RETRY["en"] in json.dumps(dump(not_yet.value))
+    await sign_in_playground_user(real)
+    done = await real.handlers.on_card_action(SignedInContext(verb="signIn.check", data={"language": "en"}))
+    assert dump(done.value) == builders.signed_in_card("en", "Pilot User")
+
+
+async def test_sign_out(real: SimpleNamespace) -> None:
+    await sign_in_playground_user(real)
+    ctx = SignedInContext(text="Sign out")
+    await real.handlers.on_message(ctx)
+    assert ctx.sent[0].text == handlers.SIGNED_OUT["en"]
+    ctx = SignedInContext(text="sign out")
+    await real.handlers.on_message(ctx)
+    assert ctx.sent[0].text == handlers.NOT_SIGNED_IN["en"]
+    ctx = SignedInContext(text="hello")
+    await real.handlers.on_message(ctx)
+    assert builders.is_sign_in_url(sign_in_link(ctx.sent[0]))
+
+
+async def test_a_message_without_a_user_gets_no_link(real: SimpleNamespace) -> None:
+    ctx = SignedInContext(user_id=None, text="hello")
+    await real.handlers.on_message(ctx)
+    assert ctx.sent[0].text == handlers.NO_USER["en"]
+    assert real.store.codes == {}
+
+
+async def test_aad_object_id_comes_first(real: SimpleNamespace) -> None:
+    ctx = SignedInContext(aad="aad-object-id", text="hello")
+    await real.handlers.on_message(ctx)
+    (code,) = real.store.codes.values()
+    assert code["teams_id"] == "aad-object-id"
+
+
+async def test_synthetic_data_has_no_sign_in() -> None:
+    (sent,) = (await say("sign in")).sent
+    assert sent.text == handlers.NO_SIGN_IN["en"]
+    response = await click("signIn.check", {"language": "en"})
+    assert isinstance(response, AdaptiveCardActionErrorResponse)

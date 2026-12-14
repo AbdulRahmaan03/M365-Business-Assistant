@@ -21,6 +21,9 @@ dependencies = [
     # Imported directly by teams/app.py (the bot server); the Teams SDK depends on them too.
     "fastapi>=0.115",
     "uvicorn>=0.30",
+    # Sign-in (identity/): MSAL is also a Teams SDK dependency; msal-extensions encrypts the token cache with DPAPI.
+    "msal>=1.31",
+    "msal-extensions>=1.3",
     # The mock Graph serves DemoCo files as real Office documents. Phase 2 parses them with the same libraries.
     "python-docx>=1.2",
     "openpyxl>=3.1",

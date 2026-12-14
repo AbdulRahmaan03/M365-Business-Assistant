@@ -1,6 +1,9 @@
-"""Phase 0 handlers (07 §2, task 10): echo, the help card, a card that updates in place, and a streaming test.
+"""The bot's handlers: sign-in (Phase 1), and the Phase 0 checks (echo, the help card, a card that updates in
+place, and a streaming test).
 
-From Phase 1 the message handler hands requests to the agent; the commands here stay as developer checks.
+With `DATA_MODE=real` the bot works for signed-in users only: anyone else gets the sign-in card (04 §3). With
+synthetic data there is no sign-in, as before. Later in Phase 1 the message handler hands requests to the agent;
+the Phase 0 commands stay as developer checks.
 """
 
 from __future__ import annotations
@@ -22,6 +25,7 @@ from microsoft_teams.apps import ActivityContext
 from microsoft_teams.cards import AdaptiveCard
 
 from m365_assistant.cards import builders
+from m365_assistant.identity import LinkedUser, SignIn
 from m365_assistant.text import Language, language_of
 
 MAX_ECHO_CHARS = 2000
@@ -31,12 +35,28 @@ STREAM_DELAY_S = 0.4  # between streamed pieces, so the Playground shows them ar
 HELP = frozenset({"help", "?", "مساعدة", "ساعدني"})
 TEST_CARD = frozenset({"test card"})
 TEST_STREAMING = frozenset({"test streaming", "test stream", "اختبار البث"})
+SIGN_IN = frozenset({"sign in", "signin", "log in", "login", "تسجيل الدخول"})
+SIGN_OUT = frozenset({"sign out", "signout", "log out", "logout", "تسجيل الخروج"})
 
 ECHO = {
     "en": "You said: {text}\n\nSay help to see what I can do.",
     "ar": "قلت: {text}\n\nاكتب مساعدة لترى ما يمكنني فعله.",
 }
 NO_TEXT = {"en": "(no text)", "ar": "(بدون نص)"}
+SIGNED_OUT = {
+    "en": "You're signed out. Your Microsoft 365 sign-in was removed from this PC.",
+    "ar": "تم تسجيل خروجك. أُزيل تسجيل دخولك إلى Microsoft 365 من هذا الجهاز.",
+}
+NOT_SIGNED_IN = {"en": "You weren't signed in.", "ar": "لم تكن مسجّل الدخول."}
+NO_SIGN_IN = {
+    "en": "Sign-in is used only with your real Microsoft 365 data (DATA_MODE=real). This bot runs on the demo company.",
+    "ar": "يُستخدم تسجيل الدخول مع بياناتك الحقيقية في Microsoft 365 فقط (DATA_MODE=real). يعمل هذا البوت على الشركة "
+    "التجريبية.",
+}
+NO_USER = {
+    "en": "I can't tell who you are from this chat, so I can't sign you in.",
+    "ar": "لا أستطيع معرفة هويتك من هذه المحادثة، لذلك لا أستطيع تسجيل دخولك.",
+}
 STREAM = {
     "en": (
         "Searching your mail, files and chats…",
@@ -46,18 +66,110 @@ STREAM = {
 }
 
 
-async def on_message(ctx: ActivityContext[MessageActivity]) -> None:
-    text = (ctx.activity.text or "").strip()
-    command = " ".join(text.casefold().split())
-    language = language_of(text)
-    if command in HELP:
-        await ctx.send(sdk_card(builders.help_card(language)))
-    elif command in TEST_CARD:
-        await ctx.send(sdk_card(builders.test_card()))
-    elif command in TEST_STREAMING:
-        await stream_test(ctx, language)
-    else:
-        await ctx.send(echo(text, language))
+class Handlers:
+    """The bot's message and card-action handlers. `sign_in` is None with synthetic data."""
+
+    def __init__(self, sign_in: SignIn | None = None) -> None:
+        self.sign_in = sign_in
+
+    async def on_message(self, ctx: ActivityContext[MessageActivity]) -> None:
+        text = (ctx.activity.text or "").strip()
+        command = " ".join(text.casefold().split())
+        language = language_of(text)
+        if command in SIGN_IN | SIGN_OUT:
+            await self._sign_in_command(ctx, command in SIGN_OUT, language)
+        elif command in HELP:
+            await ctx.send(sdk_card(builders.help_card(language)))
+        elif command in TEST_CARD:
+            await ctx.send(sdk_card(builders.test_card()))
+        elif command in TEST_STREAMING:
+            await stream_test(ctx, language)
+        elif self.sign_in is not None and await self._signed_in_user(ctx) is None:
+            await self._send_sign_in_card(ctx, language)
+        else:
+            await ctx.send(echo(text, language))
+
+    async def on_card_action(self, ctx: ActivityContext[AdaptiveCardInvokeActivity]) -> AdaptiveCardInvokeResponse:
+        """An `Action.Execute` click: the reply replaces the card in place (06 §4)."""
+        action = ctx.activity.value.action
+        data: dict[str, Any] = action.data or {}
+        if action.verb in {"help", "signIn.check"}:
+            language = data.get("language")
+            if language not in ("en", "ar"):
+                return bad_request("Unknown language.")
+            if action.verb == "help":
+                return card_response(builders.help_card(language))
+            return await self._check_sign_in(ctx, language)
+        if action.verb in {"testCard.update", "testCard.finish"}:
+            updates, typed = data.get("updates"), data.get("typed", "")
+            if type(updates) is not int or not 0 <= updates < MAX_UPDATES or not isinstance(typed, str):
+                return bad_request("This card's data isn't valid.")
+            if action.verb == "testCard.finish":
+                return card_response(builders.test_card_done(updates))
+            return card_response(builders.test_card(typed, updates + 1))
+        return bad_request("This button isn't supported.")
+
+    # -- sign-in -----------------------------------------------------------------------------------------------
+
+    async def _sign_in_command(self, ctx: ActivityContext[Any], sign_out: bool, language: Language) -> None:
+        if self.sign_in is None:
+            await ctx.send(plain(NO_SIGN_IN[language]))
+            return
+        teams_id = self._teams_id(ctx)
+        if teams_id is None:
+            await ctx.send(plain(NO_USER[language]))
+        elif sign_out:
+            removed = await self.sign_in.sign_out(teams_id)
+            await ctx.send(plain((SIGNED_OUT if removed else NOT_SIGNED_IN)[language]))
+        elif (user := await self.sign_in.status(teams_id)) is not None:
+            await ctx.send(sdk_card(builders.signed_in_card(language, user.display_name)))
+        else:
+            await self._send_sign_in_card(ctx, language)
+
+    async def _send_sign_in_card(self, ctx: ActivityContext[Any], language: Language) -> None:
+        teams_id = self._teams_id(ctx)
+        if self.sign_in is None or teams_id is None:
+            await ctx.send(plain(NO_USER[language]))
+            return
+        url = await self.sign_in.link_url(teams_id)
+        await ctx.send(sdk_card(builders.sign_in_card(language, url)))
+
+    async def _check_sign_in(self, ctx: ActivityContext[Any], language: Language) -> AdaptiveCardInvokeResponse:
+        if self.sign_in is None:
+            return bad_request("Sign-in isn't used with synthetic data.")
+        teams_id = self._teams_id(ctx)
+        if teams_id is None:
+            return bad_request("This chat has no user to sign in.")
+        user = await self.sign_in.status(teams_id)
+        if user is not None:
+            return card_response(builders.signed_in_card(language, user.display_name))
+        url = await self.sign_in.link_url(teams_id)
+        return card_response(builders.sign_in_card(language, url, retry=True))
+
+    async def _signed_in_user(self, ctx: ActivityContext[Any]) -> LinkedUser | None:
+        teams_id = self._teams_id(ctx)
+        if self.sign_in is None or teams_id is None:
+            return None
+        return await self.sign_in.status(teams_id)
+
+    def _teams_id(self, ctx: ActivityContext[Any]) -> str | None:
+        """The sender's Entra object ID. The Agents Playground may not send one, so in local mode its user ID
+        stands in (04 §3); with real Teams (strict) only `aadObjectId` counts."""
+        sender = ctx.activity.from_
+        teams_id = getattr(sender, "aad_object_id", None)
+        if not teams_id and self.sign_in is not None and not self.sign_in.strict:
+            teams_id = getattr(sender, "id", None)
+        return str(teams_id) if teams_id else None
+
+
+_SYNTHETIC = Handlers()
+# Module-level handlers for synthetic data (no sign-in), as in Phase 0.
+on_message = _SYNTHETIC.on_message
+on_card_action = _SYNTHETIC.on_card_action
+
+
+def plain(text: str) -> MessageActivityInput:
+    return MessageActivityInput(text=text).with_text_format("plain")
 
 
 def echo(text: str, language: Language) -> MessageActivityInput:
@@ -73,25 +185,6 @@ async def stream_test(ctx: ActivityContext[MessageActivity], language: Language)
     for piece in pieces:
         await asyncio.sleep(STREAM_DELAY_S)
         ctx.stream.emit(piece)
-
-
-async def on_card_action(ctx: ActivityContext[AdaptiveCardInvokeActivity]) -> AdaptiveCardInvokeResponse:
-    """An `Action.Execute` click: the reply replaces the card in place (06 §4)."""
-    action = ctx.activity.value.action
-    data: dict[str, Any] = action.data or {}
-    if action.verb == "help":
-        language = data.get("language")
-        if language not in ("en", "ar"):
-            return bad_request("Unknown language.")
-        return card_response(builders.help_card(language))
-    if action.verb in {"testCard.update", "testCard.finish"}:
-        updates, typed = data.get("updates"), data.get("typed", "")
-        if type(updates) is not int or not 0 <= updates < MAX_UPDATES or not isinstance(typed, str):
-            return bad_request("This card's data isn't valid.")
-        if action.verb == "testCard.finish":
-            return card_response(builders.test_card_done(updates))
-        return card_response(builders.test_card(typed, updates + 1))
-    return bad_request("This button isn't supported.")
 
 
 def sdk_card(card: builders.Card) -> AdaptiveCard:

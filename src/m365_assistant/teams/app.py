@@ -1,8 +1,8 @@
 """Builds and serves the Teams SDK app (02 §8.1, §10).
 
-Phase 0 runs local mode only, for the Agents Playground: no Bot Framework credentials, requests accepted without
+The bot runs in local mode only, for the Agents Playground: no Bot Framework credentials, requests accepted without
 a token, and the local-mode guards in guard.py on both directions. Real Teams (APP_ENV=pilot) arrives in Phase 4
-with JWT validation on.
+with JWT validation on. With DATA_MODE=real the handlers ask unknown users to sign in (identity/).
 """
 
 from __future__ import annotations
@@ -26,9 +26,11 @@ MESSAGING_PATH = "/api/messages"
 SDK_CREDENTIAL_VARS = ("CLIENT_ID", "CLIENT_SECRET", "TENANT_ID", "MANAGED_IDENTITY_CLIENT_ID")
 
 
-def build_app(settings: Settings, *, middlewares: Sequence[Any] = ()) -> App:
+def build_app(
+    settings: Settings, *, middlewares: Sequence[Any] = (), bot_handlers: handlers.Handlers | None = None
+) -> App:
     """The bot for the Agents Playground. `middlewares` run after the outbound guard (tests use one to record
-    replies instead of sending them)."""
+    replies instead of sending them). `bot_handlers` defaults to the synthetic-data handlers (no sign-in)."""
     if settings.app_env != "local":
         raise ConfigError(
             "APP_ENV=pilot runs the bot in real Teams, which arrives in Phase 4 (IT request Part B). "
@@ -62,11 +64,12 @@ def build_app(settings: Settings, *, middlewares: Sequence[Any] = ()) -> App:
     )
     if app.credentials is not None:  # the SDK found credentials somewhere: refuse rather than send tokens anywhere
         raise ConfigError("The Teams SDK found Bot Framework credentials, which local mode doesn't allow.")
-    app.on_message(handlers.on_message)
-    app.on_card_action(handlers.on_card_action)
+    chosen = bot_handlers or handlers.Handlers()
+    app.on_message(chosen.on_message)
+    app.on_card_action(chosen.on_card_action)
     return app
 
 
-async def serve(settings: Settings) -> None:
+async def serve(settings: Settings, bot_handlers: handlers.Handlers | None = None) -> None:
     """Run the bot until stopped (Ctrl+C)."""
-    await build_app(settings).start(settings.bot_port)
+    await build_app(settings, bot_handlers=bot_handlers).start(settings.bot_port)

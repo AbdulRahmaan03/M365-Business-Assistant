@@ -394,6 +394,8 @@ The real links are the `webLink` and `webUrl` values Graph returns for each sour
 └──────────────────────────────────────────────────────────────┘
 ```
 
+Built in Phase 1, in English and Arabic. **I've signed in** replaces the card in place: with "You're signed in as …" once the sign-in is done, or with the same card and "I can't see a sign-in yet" before then. The link is the only `http://localhost` link a card may carry (06 §5 rules), and only to `/auth/login` with its link code.
+
 **Error and empty states**
 ```text
 Model unavailable   "The local AI model isn't running, so I can't write answers right now.

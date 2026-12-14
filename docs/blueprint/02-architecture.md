@@ -345,7 +345,7 @@ How each technology from the brief and the portfolio list was judged. "Use" mean
 
 ```text
 src/m365_assistant/
-├── __main__.py         starts the bot server, the sign-in server and the scheduler in one asyncio loop (Phase 0: the bot)
+├── __main__.py         starts the bot server, the sign-in server (DATA_MODE=real) and the scheduler (later in Phase 1) in one asyncio loop. On Windows it uses a selector loop, which psycopg's async driver needs
 ├── config.py           settings from .env (pydantic-settings); refuses to start on missing or unsafe values
 ├── logging_setup.py    JSON logs with the redaction filter
 ├── text.py             small text helpers, such as the reply language (06 §9)
@@ -747,8 +747,8 @@ Every dependency needs a reason here (rule 8 in [AGENTS.md](../../AGENTS.md)). *
 | Package | Version | Licence | Why we need it | Risk notes |
 |---|---|---|---|---|
 | `microsoft-teams-apps` | 2.2.2 pinned | MIT | Teams channel, cards, streaming, citations, feedback | Streaming needs 2.0.15 or later. On import it loads `.env` into the environment and reads `CLIENT_ID`, `CLIENT_SECRET` and `TENANT_ID` from there: the app switches implicit `.env` loading off and refuses to start the local bot if those are in the environment. It brings in `msal`, `fastapi`, `uvicorn` and `httpx2` |
-| `msal` | 1.40.0 pinned (via the Teams SDK) | MIT | Sign-in, token refresh | Microsoft-maintained |
-| `msal-extensions` | planned (Phase 1) | MIT | DPAPI-encrypted token cache | Microsoft-maintained |
+| `msal` | 1.40.0 pinned (direct, and via the Teams SDK) | MIT | Sign-in, token refresh | Microsoft-maintained |
+| `msal-extensions` | 1.3.1 pinned | MIT | DPAPI-encrypted token cache | Microsoft-maintained. No dependencies beyond `msal` |
 | `httpx` | 0.29.0 pinned | BSD-3-Clause | Async Graph client | – |
 | `fastapi`, `uvicorn` | 0.166.0, 0.56.0 pinned | MIT, BSD-3-Clause | The bot endpoint (through the Teams SDK) and the sign-in web app | Bound to `127.0.0.1`. Docs pages switched off |
 | `pydantic`, `pydantic-settings` | 2.14.4, 2.16.4 pinned | MIT | Schemas, structured outputs, configuration | – |

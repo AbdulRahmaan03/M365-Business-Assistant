@@ -47,6 +47,14 @@ During the pilot, Graph sign-in happens in the browser on this PC, separately fr
 
 **Agents Playground exception.** The Playground sends a mock user, whose ID can't match a real `oid`. When `APP_ENV=local`, and only then, the link step binds the Playground user to the account that signed in. In local mode the bot also accepts unauthenticated requests, as the Playground requires, so the app refuses to start in local mode unless both ports are bound to `127.0.0.1`. Real Teams (Phase 4) always uses the strict `oid` match.
 
+**As built (Phase 1, 14 December 2026).** The code is in `src/m365_assistant/identity/` and `web/`.
+- **When.** Sign-in runs only with `DATA_MODE=real`. With synthetic data there's no sign-in, and the bot answers as before.
+- **Permissions.** Sign-in asks for every delegated Part A permission in [section 5](#5-consent-plan-by-phase) at once, so the user consents once for Phases 1–3. A unit test fails if the code's list and section 5 differ. MSAL adds `openid`, `profile` and `offline_access`. The account picker always shows (`prompt=select_account`), so the user picks the right account.
+- **One browser.** `/auth/login` sets a random `HttpOnly`, `SameSite=Lax` cookie for 10 minutes, and the callback must bring it back. A callback URL opened in another browser links nothing. Each `state` works once.
+- **Second accounts.** In local mode, once the Playground user is linked, signing in with a different account is refused until that link is removed.
+- **What's stored.** The `users` row (Entra `oid`, tenant, display name from the ID token, Teams ID), the hashed link code, and audit rows for `signin` (linked or refused, with a reason code) and `signout`. No Graph call is made at sign-in.
+- **Sign-out** (`sign out` in the chat) deletes the user's encrypted cache file. The link stays, so signing in again must use the same account.
+
 ```mermaid
 sequenceDiagram
     autonumber
@@ -337,4 +345,4 @@ These are the **Not verified** items above, turned into a short test script run 
 - [ ] Chat search works with `Chat.Read` (G37), and no extra approval is needed for delegated chat reads.
 - [ ] `GET /me/planner/plans` works with `Tasks.ReadWrite` (G41).
 - [ ] Error codes for expired delta links (section 9).
-- [ ] Sign-in passes the tenant's Conditional Access from the localhost redirect.
+- [x] Sign-in passes the tenant's Conditional Access from the localhost redirect. Done on 14 December 2026 with the pilot account and MFA: all 15 Part A permissions were granted, and a token was then refreshed silently from the encrypted cache.

@@ -5,7 +5,7 @@ Instructions for AI coding agents (Claude Code, Codex, GitHub Copilot and others
 ## Project
 
 - **What it is:** an AI assistant for Microsoft Teams and Microsoft 365. See [README.md](README.md).
-- **Status:** Phase 0 (foundations). The design is in `docs/blueprint/`. Don't write application code for a phase until that phase's section in [`07-delivery-plan.md`](docs/blueprint/07-delivery-plan.md) is approved and the previous phase meets its acceptance criteria.
+- **Status:** Phase 1 (sign-in, Graph client and briefing v1). Phase 0 is complete. The design is in `docs/blueprint/`. Don't write application code for a phase until that phase's section in [`07-delivery-plan.md`](docs/blueprint/07-delivery-plan.md) is approved and the previous phase meets its acceptance criteria.
 - **Source of truth:** the blueprint docs. If code and docs disagree, stop and ask. When a decision changes, update the doc in the same change.
 
 ## Non-negotiable rules
@@ -56,7 +56,7 @@ PowerShell, from the repository folder, with the virtual environment active (`.\
 | Set up | `py -3.12 -m venv .venv`, then `pip install --require-hashes -r requirements-dev.lock` and `pip install --no-deps -e .` |
 | Create `.env` | `python scripts/new_env.py` (random database passwords; it never overwrites an existing `.env`) |
 | Database | `docker compose up -d db`, then `python -m m365_assistant.db migrate` |
-| Run the bot | `python -m m365_assistant` (listens on `127.0.0.1:3978`) |
+| Run the bot | `python -m m365_assistant` (listens on `127.0.0.1:3978`). With `DATA_MODE=real` it also serves the sign-in pages on `http://localhost:8000` and asks unknown users to sign in. Real mode refuses to start while a cloud AI key is set, in `.env` or in the Windows environment |
 | Agents Playground | Install once: `npm install --prefix runtime/playground @microsoft/m365agentsplayground@0.2.31 --save-exact --ignore-scripts`. Run: `node runtime/playground/node_modules/@microsoft/m365agentsplayground/cli.js -e http://127.0.0.1:3978/api/messages -c msteams --host 127.0.0.1 --disable-telemetry`, then open `http://127.0.0.1:56150` |
 | Tests | `python -m pytest` (unit, contract and security tests). `-m integration` needs the database; `-m ollama` needs Ollama |
 | Lint | `python -m ruff check .` and `python -m ruff format --check .` |

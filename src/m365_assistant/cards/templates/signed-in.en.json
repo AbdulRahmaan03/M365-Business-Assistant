@@ -1,0 +1,16 @@
+{
+  "type": "AdaptiveCard",
+  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+  "version": "1.5",
+  "body": [
+    { "type": "TextBlock", "text": "You're signed in", "weight": "Bolder", "size": "Medium", "wrap": true },
+    {
+      "type": "RichTextBlock",
+      "inlines": [
+        { "type": "TextRun", "text": "Signed in as " },
+        { "type": "TextRun", "text": "${user_name}", "weight": "Bolder" },
+        { "type": "TextRun", "text": ". Say help to see what I can do, or sign out to remove your sign-in from this PC." }
+      ]
+    }
+  ]
+}

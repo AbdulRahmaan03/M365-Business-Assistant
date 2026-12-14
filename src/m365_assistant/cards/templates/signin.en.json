@@ -1,0 +1,20 @@
+{
+  "type": "AdaptiveCard",
+  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+  "version": "1.5",
+  "body": [
+    { "type": "TextBlock", "text": "Sign in to Microsoft 365", "weight": "Bolder", "size": "Medium", "wrap": true },
+    { "type": "RichTextBlock", "inlines": [{ "type": "TextRun", "text": "${intro}" }] },
+    {
+      "type": "TextBlock",
+      "text": "The link opens the browser on this PC. It works once and expires in 10 minutes.",
+      "isSubtle": true,
+      "size": "Small",
+      "wrap": true
+    }
+  ],
+  "actions": [
+    { "type": "Action.OpenUrl", "title": "Sign in", "url": "${url}" },
+    { "type": "Action.Execute", "title": "I've signed in", "verb": "signIn.check", "data": { "language": "en" } }
+  ]
+}

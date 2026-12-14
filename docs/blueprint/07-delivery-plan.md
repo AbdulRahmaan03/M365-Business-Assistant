@@ -98,7 +98,7 @@ gantt
 - FR-X1, FR-X2, FR-X4, FR-X5.
 
 ### Technical tasks
-1. `identity/`: MSAL auth code + PKCE, the DPAPI-encrypted cache, link codes, the Playground binding in local mode, sign-out.
+1. `identity/`: MSAL auth code + PKCE, the DPAPI-encrypted cache, link codes, the Playground binding in local mode, sign-out. **Built on 14 December 2026**, with the sign-in pages (`web/`) and the sign-in cards. The pilot account signed in with MFA the same day, and all 15 Part A permissions were granted. Still to show for the acceptance criterion: a different account refused in the live app (covered by unit tests).
 2. `graph/client.py`: concurrency limits, `Retry-After` for reads, no write retries, paging, `$batch`, and redaction of URLs and tokens.
 3. Adapters for G1–G3, G5–G7, G10, G18–G20 and G51.
 4. The MCP server with the first read tools: `people_resolve`, `mailbox_settings`, `mail_search`, `mail_read`, `calendar_view`.

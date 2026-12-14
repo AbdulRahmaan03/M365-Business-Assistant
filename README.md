@@ -2,13 +2,13 @@
 
 An AI assistant that lives in Microsoft Teams and works across your Outlook mail, calendar, OneDrive and SharePoint files, Teams chats and To Do tasks. It answers questions with links to its sources, prepares daily and meeting briefings, keeps track of what you promised, and drafts emails, meeting changes and chat messages, which it sends **only after you confirm**.
 
-> **Status: Phase 0, foundations (December 2026).** Built so far:
+> **Status: Phase 1, sign-in and the first briefing (December 2026).** Phase 0 is complete:
 > - the configuration and the database;
 > - a synthetic demo company with a mock Microsoft Graph;
 > - the eval harness, and the model bake-off, which chose `ministral-3:8b` for planning and writing and `bge-m3` for search ([report](evals/reports/bakeoff-2026-12.md));
 > - an echo bot in the Agents Playground.
 >
-> IT has completed the app registration (Part A), so Phase 1 (sign-in and the first briefing) can start once Phase 0 meets its acceptance criteria. The design is in [`docs/blueprint`](docs/blueprint/), and the developer commands are in [AGENTS.md](AGENTS.md#commands).
+> Phase 1 so far: sign-in with your Microsoft 365 account on this PC, with the tokens encrypted. Next come the Graph client and the first briefing. The design is in [`docs/blueprint`](docs/blueprint/), and the developer commands are in [AGENTS.md](AGENTS.md#commands).
 
 ## What the first version does
 

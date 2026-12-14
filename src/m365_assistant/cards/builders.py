@@ -12,7 +12,7 @@ import re
 from functools import cache
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from m365_assistant.text import Language
 
@@ -26,9 +26,11 @@ ELEMENTS = frozenset(
     {"TextBlock", "RichTextBlock", "TextRun", "FactSet", "Container", "ColumnSet", "Column", "ActionSet", "Input.Text"}
 )
 ACTIONS = frozenset({"Action.Execute", "Action.OpenUrl"})
-VERBS = frozenset({"help", "testCard.update", "testCard.finish"})
+VERBS = frozenset({"help", "testCard.update", "testCard.finish", "signIn.check"})
 # Action.OpenUrl may only point at these hosts. Phase 2 adds the Microsoft 365 hosts that Graph metadata links to.
 LINK_HOSTS: frozenset[str] = frozenset()
+# The one non-https link: the sign-in page on this PC (04 §3), carrying only its one-time link code.
+SIGN_IN_PATH = "/auth/login"
 # Fields that load an image, which no card does (06 §5: no image is loaded from content).
 IMAGE_FIELDS = frozenset({"backgroundImage", "iconUrl", "url"})
 # Fields Teams displays, which render markdown unless they belong to a plain-text slot.
@@ -119,11 +121,32 @@ def _check_object(node: dict[str, Any]) -> None:
     if kind == "Action.Execute" and node.get("verb") not in VERBS:
         raise CardError(f"Unknown verb {node.get('verb')!r}.")
     if kind == "Action.OpenUrl":
-        parts = urlsplit(str(node.get("url", "")))
-        if parts.scheme != "https" or parts.hostname not in LINK_HOSTS:
+        url = str(node.get("url", ""))
+        parts = urlsplit(url)
+        if not (parts.scheme == "https" and parts.hostname in LINK_HOSTS) and not is_sign_in_url(url):
             raise CardError("Action.OpenUrl may only open an allow-listed https link.")
     elif image := IMAGE_FIELDS & node.keys():
         raise CardError(f"Cards may not load images ({', '.join(sorted(image))}).")
+
+
+def is_sign_in_url(url: str) -> bool:
+    """http://localhost:<port>/auth/login?link=<code>, and nothing else."""
+    try:
+        parts = urlsplit(url)
+        port = parts.port
+    except ValueError:
+        return False
+    query = parse_qs(parts.query, keep_blank_values=True)
+    return (
+        parts.scheme == "http"
+        and parts.hostname == "localhost"
+        and port is not None
+        and parts.path == SIGN_IN_PATH
+        and not parts.username
+        and not parts.fragment
+        and list(query) == ["link"]
+        and len(query["link"]) == 1
+    )
 
 
 # -- the Phase 0 cards ------------------------------------------------------------------------------------------
@@ -143,3 +166,30 @@ def test_card(typed: str = "", updates: int = 0) -> Card:
 def test_card_done(updates: int) -> Card:
     """The finished test card: no buttons, so it can't be clicked twice, like a sent approval."""
     return fill("test-done", count=str(updates))
+
+
+# -- sign-in (Phase 1) -------------------------------------------------------------------------------------------
+
+SIGN_IN_INTRO = {
+    "en": "I need you to sign in once on this PC to read your mail, calendar, files and chats. I only see what you "
+    "can see.",
+    "ar": "أحتاج أن تسجّل الدخول مرة واحدة على هذا الجهاز لأقرأ بريدك وتقويمك وملفاتك ومحادثاتك. لا أرى إلا ما "
+    "يمكنك رؤيته.",
+}
+SIGN_IN_RETRY = {
+    "en": "I can't see a sign-in yet. Select Sign in, finish in the browser, then select I've signed in.",
+    "ar": "لا أرى تسجيل دخول بعد. اختر تسجيل الدخول، وأكمل في المتصفح، ثم اختر سجّلت الدخول.",
+}
+
+
+def sign_in_card(language: Language, url: str, *, retry: bool = False) -> Card:
+    """The sign-in card (06 §6): a one-time link to the sign-in page on this PC, and a button to check."""
+    if not is_sign_in_url(url):
+        raise CardError("The sign-in card needs the local sign-in link.")
+    intro = (SIGN_IN_RETRY if retry else SIGN_IN_INTRO)[language]
+    return fill(f"signin.{language}", intro=intro, url=url)
+
+
+def signed_in_card(language: Language, name: str) -> Card:
+    """Replaces the sign-in card once the user is signed in. The name is shown as plain text."""
+    return fill(f"signed-in.{language}", user_name=name[:200])

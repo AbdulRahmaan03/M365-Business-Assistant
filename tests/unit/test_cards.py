@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from m365_assistant.cards import builders
@@ -104,3 +106,58 @@ def test_finished_card_has_no_buttons() -> None:
     done = builders.test_card_done(4)
     assert "actions" not in done
     assert done["body"][2]["inlines"][1]["text"] == "4"
+
+
+# -- the sign-in cards ------------------------------------------------------------------------------------------
+
+SIGN_IN_URL = "http://localhost:8000/auth/login?link=abcDEF123_-"
+
+
+@pytest.mark.parametrize(
+    ("url", "allowed"),
+    [
+        (SIGN_IN_URL, True),
+        ("http://localhost:8123/auth/login?link=x", True),
+        ("https://localhost:8000/auth/login?link=x", False),
+        ("http://127.0.0.1:8000/auth/login?link=x", False),
+        ("http://localhost/auth/login?link=x", False),
+        ("http://localhost:8000/auth/callback?link=x", False),
+        ("http://localhost:8000/auth/login", False),
+        ("http://localhost:8000/auth/login?link=x&next=https://evil.example", False),
+        ("http://localhost:8000/auth/login?link=x&link=y", False),
+        ("http://localhost:8000/auth/login?link=x#frag", False),
+        ("http://user@localhost:8000/auth/login?link=x", False),
+        ("http://localhost.evil.example:8000/auth/login?link=x", False),
+        ("http://localhost:99999/auth/login?link=x", False),
+    ],
+)
+def test_only_the_local_sign_in_link_is_allowed(url: str, allowed: bool) -> None:
+    assert builders.is_sign_in_url(url) is allowed
+    action = {"type": "Action.OpenUrl", "title": "Sign in", "url": url}
+    if allowed:
+        builders.check(card(actions=[action]))
+    else:
+        with pytest.raises(builders.CardError):
+            builders.check(card(actions=[action]))
+
+
+@pytest.mark.parametrize("language", ["en", "ar"])
+def test_sign_in_cards(language: str) -> None:
+    sign_in = builders.sign_in_card(language, SIGN_IN_URL)
+    assert sign_in["actions"][0]["url"] == SIGN_IN_URL
+    assert sign_in["actions"][1] == {
+        "type": "Action.Execute", "title": sign_in["actions"][1]["title"], "verb": "signIn.check",
+        "data": {"language": language},
+    }  # fmt: skip
+    retry = builders.sign_in_card(language, SIGN_IN_URL, retry=True)
+    assert builders.SIGN_IN_RETRY[language] in json.dumps(retry, ensure_ascii=False)
+    assert ("rtl" in sign_in) is (language == "ar")
+    with pytest.raises(builders.CardError):
+        builders.sign_in_card(language, "https://evil.example/login")
+
+
+def test_signed_in_card_shows_the_name_as_plain_text() -> None:
+    shown = builders.signed_in_card("en", "[click](https://evil.example) " + "x" * 500)
+    (run,) = [i for i in shown["body"][1]["inlines"] if i.get("weight") == "Bolder"]
+    assert run["type"] == "TextRun" and run["text"].startswith("[click](https://evil.example)")
+    assert len(run["text"]) == 200
