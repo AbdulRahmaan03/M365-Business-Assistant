@@ -353,7 +353,8 @@ src/m365_assistant/
 ├── web/                FastAPI sign-in app: /auth/login, /auth/callback, /healthz
 ├── identity/           MSAL client, encrypted token cache, Teams-to-Entra link codes
 ├── graph/              async Graph client (throttling, paging, batching) and one adapter per area
-│   ├── client.py
+│   ├── client.py       the real client: documented routes only, limits, retries for reads, no write retries
+│   ├── routes.py       one route per 04 §6 row, shared by the client and the mock
 │   ├── mail.py, calendar.py, files.py, chats.py, people.py, tasks.py, search.py
 │   └── mock/           mock Graph over the synthetic company (Phase 0 and tests)
 ├── tools/              the M365 MCP server: read tools and propose_* write tools

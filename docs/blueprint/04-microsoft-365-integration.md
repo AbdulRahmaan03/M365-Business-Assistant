@@ -289,6 +289,14 @@ Every Graph call in the code must have a row here (rule 2 in [AGENTS.md](../../A
 - **Batching.** Use `$batch` for independent reads (up to 20 requests). Precompute jobs are spread over time so they don't compete with live questions.
 - **Fewer, smaller calls.** Always `$select` the fields we need, use `Prefer: outlook.body-content-type="text"` for mail bodies, and use `Prefer: outlook.timezone` for calendar times.
 
+**As built (Phase 1, `graph/client.py`, 14 December 2026).**
+- **Only documented endpoints.** One route table (`graph/routes.py`, one route per row in section 6) serves both the mock and the real client. The client refuses a path with no route before any call. It also refuses a route used the wrong way (a write through a read method, for example), a next link that isn't Graph v1.0, a `$batch` request that isn't a documented GET, and paths with dot segments or backslashes.
+- **Retries.** Reads retry on `429`, `503`, `504` and network errors, at most 3 attempts. `Retry-After` is honoured up to 60 seconds; without it the wait is 1 s, then 2 s, plus up to 1 s of jitter.
+- **Writes.** POST or PATCH only, each with the approved action's UUID, run once per action ID, and never retried, not even after a network error.
+- **Paging.** Up to 20 pages per call. Next links are followed exactly as Graph gives them.
+- **Downloads.** Follow the redirect only to an https `*.sharepoint.com` host, without the `Authorization` header, up to 25 MB. The host is **Not verified** for our tenant: see section 11.
+- **Tokens and logs.** A missing or expired sign-in raises `SignInRequired`, so the bot can show the sign-in card. Logs record the method, the row (for example `G7`), the status and the time taken, never the URL, its query, a body or the token.
+
 ## 9. Delta queries vs change notifications
 
 | | Delta queries (pilot) | Change notifications (production) |
@@ -345,4 +353,5 @@ These are the **Not verified** items above, turned into a short test script run 
 - [ ] Chat search works with `Chat.Read` (G37), and no extra approval is needed for delegated chat reads.
 - [ ] `GET /me/planner/plans` works with `Tasks.ReadWrite` (G41).
 - [ ] Error codes for expired delta links (section 9).
+- [ ] File content (G33, G34) redirects to an https `*.sharepoint.com` host, as the client requires (Phase 2).
 - [x] Sign-in passes the tenant's Conditional Access from the localhost redirect. Done on 14 December 2026 with the pilot account and MFA: all 15 Part A permissions were granted, and a token was then refreshed silently from the encrypted cache.
