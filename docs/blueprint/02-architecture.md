@@ -300,7 +300,7 @@ flowchart LR
 | D3 | **Python 3.12, one asyncio process**, two ports | TypeScript; separate services | Matches the user's other projects and the AI ecosystem. One process is simplest to run and secure on a PC | Production with many users |
 | D4 | **LangGraph: a router, four fixed workflows and one capped tool loop** | One free-running ReAct agent; a multi-agent supervisor (`langgraph-supervisor` was archived in September 2025); Microsoft Agent Framework | CPU latency allows 1–2 model calls per request. Fixed workflows are fast, predictable and testable, and small local models are unreliable at long tool chains | A GPU or a paid model makes longer agent loops affordable |
 | D5 | **Approvals with LangGraph `interrupt()`, a Postgres checkpointer and a `pending_actions` table.** The executor runs only the stored payload | LangChain `HumanInTheLoopMiddleware` alone; in-memory pending actions (as in the Gmail agent) | Survives restarts, single use, expires, and is audited. The model never executes anything | – |
-| D6 | **Our own M365 MCP server (FastMCP), in-process**, used through `langchain-mcp-adapters` | Plain LangChain tools; Microsoft's per-workload MCP servers (preview, not for new projects); Work IQ MCP (paid, admin setup) | A typed, documented tool boundary that's reusable by other MCP clients. Its write tools only propose, so another client can't send anything either | Microsoft's MCP servers are GA and licensed for us |
+| D6 | **Our own M365 MCP server (official MCP Python SDK, `MCPServer`), in-process**, used through `langchain-mcp-adapters` | Plain LangChain tools; Microsoft's per-workload MCP servers (preview, not for new projects); Work IQ MCP (paid, admin setup) | A typed, documented tool boundary that's reusable by other MCP clients. Its write tools only propose, so another client can't send anything either | Microsoft's MCP servers are GA and licensed for us |
 | D7 | **Retrieval: Graph Search (permission-trimmed), then live fetch, a per-user cache with a 14-day expiry, and hybrid ranking** (Postgres full text + pgvector, fused with RRF) | Indexing the whole tenant; Copilot Retrieval API (licence); Azure AI Search (cost, application permissions) | Permissions are checked by Microsoft at query time, the cache stays small, and it's free | Copilot licences are bought (the Retrieval API plugs in behind the same interface) |
 | D8 | **PostgreSQL + pgvector**, one database for everything | SQLite + sqlite-vec; Chroma, Qdrant or LanceDB | Checkpoints, cache, vectors, full text, approvals and audit in one transactional store. Managed Postgres exists for production | – |
 | D9 | **Ollama for all real data, behind our own provider policy** | Free cloud APIs (the Gemini free tier may use prompts for training and human review; GitHub Models is retired); the LiteLLM router (two PyPI compromises in 2026) | Company data never leaves the PC. The policy is about 100 lines we can read and test | Pilot exit criteria call for a governed paid model |
@@ -349,6 +349,7 @@ src/m365_assistant/
 ├── config.py           settings from .env (pydantic-settings); refuses to start on missing or unsafe values
 ├── logging_setup.py    JSON logs with the redaction filter
 ├── text.py             small text helpers, such as the reply language (06 §9)
+├── times.py            Windows-to-IANA time zones, and times as "Thu 10 Dec, 15:00" in the user's zone
 ├── teams/              Teams SDK app: message and card-action handlers, streaming, local-mode guards (guard.py)
 ├── web/                FastAPI sign-in app: /auth/login, /auth/callback, /healthz
 ├── identity/           MSAL client, encrypted token cache, Teams-to-Entra link codes
@@ -360,6 +361,9 @@ src/m365_assistant/
 │   ├── files.py, chats.py, tasks.py      later phases
 │   └── mock/           mock Graph over the synthetic company (Phase 0 and tests)
 ├── tools/              the M365 MCP server: read tools and propose_* write tools
+│   ├── session.py      ToolSession: the signed-in user, references (E1, M1, P1) and spotlighting
+│   ├── read.py         the Phase 1 read tools, as plain async functions
+│   └── server.py       the MCP server: one per session, read-only tools, fixed error messages
 ├── agent/              LangGraph graph: state, router, capped tool loop; schemas.py, skills.py (Phase 0)
 │   ├── draft_guard.py  the draft check: links and addresses only from the user's request (Phase 0, wired in Phase 3)
 │   └── workflows/      briefing.py, ask_find.py, draft_send.py, followups.py
@@ -447,14 +451,21 @@ There are no admin web pages. Admin tasks are CLI commands (`python -m m365_assi
 
 All tools take the user context from the server session, never from the model. Read tools return spotlighted content (see [03](03-ai-design.md#5-context-engineering)). Graph row numbers refer to [04 §6](04-microsoft-365-integration.md#6-graph-integration-matrix).
 
+**As built (Phase 1, 14 December 2026).** The first five read tools are plain async functions in `tools/read.py`. Each takes a `ToolSession` (the signed-in user, set by code) and the model's arguments, which are names, words, dates and references: never a Graph ID, a user or a mailbox.
+- **References.** Results carry `E1` (email), `M1` (meeting) and `P1` (person). The session maps them back to Graph IDs and web links for cards and citations. `mail_read` opens only a reference that an earlier result in the same conversation showed.
+- **What the model reads.** Subjects, snippets, bodies, names and locations are spotlighted. Links inside content become `[link]`, and no Graph ID or web link is included. Emails are cut at 3,000 characters, searches return 10 hits, calendars 40 meetings, people 8 matches.
+- **Errors.** A lost sign-in goes up to the bot, which shows the sign-in card. Other Graph errors become short fixed messages, without Graph's own text.
+- **Logs.** The tool name, the number of results and the time taken.
+- **MCP server.** `tools/server.py` exposes the five tools with the official MCP Python SDK's `MCPServer` (D6). One server is built per session (about 30 ms), and each tool is a closure over that session, so the user is fixed by code. Every tool is marked read-only. Argument descriptions guide the model, but the tools check formats themselves, because the SDK's validation messages quote the input and link to pydantic's docs. Every failure reaches the model as a fixed message: a lost sign-in also flags the session, so the bot shows the sign-in card, and an unexpected error is logged by type only, without its message or traceback. The agent connects in-process with `mcp.Client(server)`; no port is opened. Tool descriptions, the server instructions and the error messages stay in `tools/server.py` with the tools: they are part of the tool schema, unlike job prompts, which live in `skills/`. All-day meetings are shown on the days of the time zone they were created in (`originalStartTimeZone`), so they don't spill into a second day for a user in another zone.
+
 | Tool | Kind | Graph rows | What it does |
 |---|---|---|---|
 | `people_resolve(name)` | Read | G2, G3 | Candidate colleagues, plus aliases from memory |
 | `mailbox_settings()` | Read | G5 | Time zone, working hours, language |
 | `mail_search(query, from_person?, since?, until?)` | Read | G6 | Message hits: subject, sender, date, snippet, link |
-| `mail_read(message_id)` | Read | G7, G9 | Plain-text body and attachment names |
+| `mail_read(ref)` | Read | G7, G9 | Plain-text body and attachment names, for a reference from an earlier result |
 | `mail_thread(conversation_id)` | Read | G8 | Messages in a thread, oldest first |
-| `calendar_view(start, end)` | Read | G18, G20 | Meetings with attendees and join links |
+| `calendar_view(start, end)` | Read | G18, G20 | Meetings with attendees and join links. Dates as YYYY-MM-DD, at most 31 days |
 | `meeting_search(query)` | Read | G21 | Meeting hits |
 | `free_busy(people, start, end)` | Read | G23 | Attendees' busy times |
 | `find_meeting_times(people, duration, window)` | Read | G24 | Suggested slots with confidence |
@@ -761,8 +772,8 @@ Every dependency needs a reason here (rule 8 in [AGENTS.md](../../AGENTS.md)). *
 | `pypdf` | planned (Phase 2) | BSD-3-Clause | Text from PDF files | Same caps |
 | `langgraph`, `langgraph-checkpoint-postgres` | planned (Phase 1): 1.2.25, 3.2.1 seen | MIT | Orchestration, durable interrupts, checkpoints | AI library: review each upgrade |
 | `langchain`, `langchain-ollama` | planned (Phase 1): 1.5.2 seen | MIT | Model wrappers, tool loop with call limits | AI library: review each upgrade |
-| `langchain-mcp-adapters` | planned (Phase 1): 0.3.2 seen | MIT | MCP tools as LangChain tools | **Not verified:** in-memory transport with FastMCP 4. Fallback: a stdio subprocess |
-| `fastmcp` | planned (Phase 1): 4.2.7 seen | Apache-2.0 | Our M365 MCP server | – |
+| `langchain-mcp-adapters` | planned (Phase 1): 0.3.2 seen | MIT | MCP tools as LangChain tools | **Not verified:** support for `mcp` 2.x and its in-process `Client`. Fallback: a stdio subprocess |
+| `mcp` (official MCP Python SDK) | 2.3.0 pinned | MIT | Our M365 MCP server (`MCPServer`), and its in-process `Client` in tests | From the MCP project (chosen on 14 December 2026 over the standalone `fastmcp` 4.2.9, released two days earlier). It brings `mcp-types`, `jsonschema` (with `attrs`, `referencing`, `rpds-py` and `jsonschema-specifications`), `python-multipart`, `sse-starlette` and `pywin32`. `sse-starlette` is pinned at 3.7.3, because 3.8.0 was one day old; we don't use its web transport. `httpx2` and `opentelemetry-api` were already here through the Teams SDK. OpenTelemetry stays switched off, with no OTel SDK or exporter installed. `MCPServer` calls `logging.basicConfig`, which does nothing after our logging setup. AI library: review each upgrade |
 | `pgvector` (Python) | planned (Phase 2) | MIT | Vector type for psycopg | – |
 | `apscheduler` | planned (Phase 1) | MIT | Background jobs | – |
 | `beautifulsoup4` | planned (Phase 2) | MIT | Chat message HTML to text | – |

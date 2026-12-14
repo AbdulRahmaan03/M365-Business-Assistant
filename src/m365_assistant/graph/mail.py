@@ -151,16 +151,17 @@ async def read_messages(graph: GraphApi, user: UserContext, message_ids: list[st
 async def inbox_changes(
     graph: GraphApi, user: UserContext, *, delta_link: str | None = None, received_since: datetime | None = None
 ) -> InboxChanges:
-    """New, changed and removed inbox mail since `delta_link`. Without one, the inbox from `received_since`
-    (or all of it) is returned as new, with a delta link for next time."""
+    """New, changed and removed inbox mail since `delta_link`. The first time, give `received_since` instead:
+    mail received from then on is returned as new, with a delta link for next time. (Without a start time the
+    first sync of a large mailbox could pass the page limit, end without a delta link and start over each time.)"""
     headers = {"Prefer": "odata.maxpagesize=50"}
     if delta_link:
         items, next_delta = await get_all(graph, user, delta_link, headers=headers)
-    else:
-        params = {"$select": SUMMARY_FIELDS}
-        if received_since:
-            params["$filter"] = f"receivedDateTime ge {utc_param(received_since)}"
+    elif received_since is not None:
+        params = {"$select": SUMMARY_FIELDS, "$filter": f"receivedDateTime ge {utc_param(received_since)}"}
         items, next_delta = await get_all(graph, user, INBOX_DELTA, params=params, headers=headers)
+    else:
+        raise GraphError(400, "BadRequest", "Inbox changes need a delta link, or a start time the first time.")
     gone = [text(i, "id") for i in items if removed(i)]
     changed = [summary(i) for i in items if not removed(i)]
     changed.sort(key=lambda m: (m.received is None, m.received or datetime.min))

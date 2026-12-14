@@ -30,7 +30,7 @@ Teams channels and meeting minutes from transcripts come in Phase 4, because the
 
 ## How it's built (pilot)
 
-Python 3.12 · FastAPI · Teams SDK for Python · LangGraph and LangChain · its own Microsoft 365 MCP server (FastMCP) · Microsoft Graph · PostgreSQL with pgvector · Ollama · LangSmith (synthetic data only)
+Python 3.12 · FastAPI · Teams SDK for Python · LangGraph and LangChain · its own Microsoft 365 MCP server (official MCP Python SDK) · Microsoft Graph · PostgreSQL with pgvector · Ollama · LangSmith (synthetic data only)
 
 It runs on one Windows PC: one Python process, PostgreSQL in Docker and Ollama. Background jobs prepare the briefing and meeting notes in advance, so the slow local model works before you ask, not while you wait.
 

@@ -12,6 +12,7 @@ from typing import Any
 from urllib.parse import parse_qsl, quote, unquote, urlencode, urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from ...times import WINDOWS_ZONES
 from ..types import GraphError, Json
 from .data import Democo, Person, stable_uuid
 from .state import (
@@ -35,16 +36,6 @@ from .state import (
 
 GRAPH_ROOT = "https://graph.microsoft.com/v1.0"
 UID_PREFIX = "040000008200E00074C5B7101A82E00800000000"
-WINDOWS_ZONES = {
-    "Arabian Standard Time": "Asia/Dubai",
-    "Arab Standard Time": "Asia/Riyadh",
-    "UTC": "UTC",
-    "Coordinated Universal Time": "UTC",
-    "GMT Standard Time": "Europe/London",
-    "India Standard Time": "Asia/Kolkata",
-    "Pakistan Standard Time": "Asia/Karachi",
-    "Egypt Standard Time": "Africa/Cairo",
-}
 NOT_FOUND = "The specified object was not found in the store."
 NEVER = "0001-01-01T00:00:00Z"
 LOCALES = {"en": ("en-GB", "English (United Kingdom)"), "ar": ("ar-AE", "Arabic (U.A.E.)")}

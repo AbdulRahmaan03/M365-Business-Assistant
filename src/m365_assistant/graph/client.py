@@ -10,6 +10,7 @@
 - **Writes are never retried,** need the approved action's UUID, and run once per action ID.
 - **Downloads** follow Graph's redirect to the file without the `Authorization` header, only to an https
   SharePoint host, and stop at a size cap.
+- **A 401** from Graph means the token no longer works: it raises `SignInRequired`, like a missing token.
 - **Logs** name the 04 row, the status and the time taken, never the URL, its query or a body.
 """
 
@@ -28,7 +29,7 @@ from uuid import UUID, uuid4
 
 import httpx
 
-from .paging import MAX_PAGES, get_all
+from .paging import MAX_ATTEMPTS, MAX_PAGES, MAX_WAIT_S, RETRY_STATUSES, get_all
 from .routes import Route, match_route
 from .types import GraphError, Json, UserContext
 
@@ -38,9 +39,6 @@ GRAPH_ROOT = "https://graph.microsoft.com/v1.0"
 GRAPH_HOST = "graph.microsoft.com"
 MAX_CONCURRENT_PER_USER = 4  # Outlook: 4 concurrent requests per mailbox (04 §8)
 CHAT_INTERVAL_S = 1.0  # Teams: 1 request per second per chat
-MAX_ATTEMPTS = 3
-MAX_WAIT_S = 60.0  # the longest Retry-After we honour inside one request
-RETRY_STATUSES = frozenset({429, 503, 504})
 MAX_DOWNLOAD_BYTES = 25 * 1024 * 1024
 # Where Graph's file-content redirect may point. Not verified for this tenant: a Phase 2 real-tenant check (G33).
 DOWNLOAD_HOST_SUFFIXES = (".sharepoint.com",)
@@ -183,7 +181,9 @@ class GraphClient:
             if redirect and response.status_code in {302, 303, 307}:
                 return response.headers.get("location", "")
             if response.status_code < 300:
-                return response.json() if response.content else {}
+                return _json(response)
+            if response.status_code == 401:
+                raise SignInRequired()
             error = _error(response)
             if response.status_code in RETRY_STATUSES and attempt < attempts:
                 await self._sleep(self._backoff(attempt, error.retry_after))
@@ -251,6 +251,18 @@ def _check_batch(body: Json) -> None:
         found = match_route("GET", _route_path(str(request.get("url", ""))))
         if found is None or found[0].kind != "read":
             raise GraphError(400, "Undocumented", "Every request in a batch must be a documented read.")
+
+
+def _json(response: httpx.Response) -> Json:
+    if not response.content:
+        return {}
+    try:
+        body = response.json()
+    except ValueError:
+        body = None
+    if not isinstance(body, dict):
+        raise GraphError(502, "BadResponse", "Microsoft 365 sent a reply that isn't Graph JSON.")
+    return body
 
 
 def _error(response: httpx.Response) -> GraphError:

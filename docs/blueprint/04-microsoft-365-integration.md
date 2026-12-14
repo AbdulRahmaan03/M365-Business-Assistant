@@ -294,9 +294,10 @@ Every Graph call in the code must have a row here (rule 2 in [AGENTS.md](../../A
 - **Retries.** Reads retry on `429`, `503`, `504` and network errors, at most 3 attempts. `Retry-After` is honoured up to 60 seconds; without it the wait is 1 s, then 2 s, plus up to 1 s of jitter.
 - **Writes.** POST or PATCH only, each with the approved action's UUID, run once per action ID, and never retried, not even after a network error.
 - **Paging.** Up to 20 pages per call. Next links are followed exactly as Graph gives them.
+- **Batches.** Graph throttles each request inside a `$batch` on its own, and Outlook allows 4 at a time per mailbox, so some may come back `429`. Only those are sent again, after their `Retry-After`, within the same 3 attempts as other reads. Responses are matched by `id`, because Graph may return them in any order.
 - **Downloads.** Follow the redirect only to an https `*.sharepoint.com` host, without the `Authorization` header, up to 25 MB. The host is **Not verified** for our tenant: see section 11.
-- **Adapters (Phase 1).** `graph/people.py`, `mail.py` and `calendar.py` turn the Phase 1 rows into typed records. They ask for times in UTC (`Prefer: outlook.timezone="UTC"`) and bodies as plain text, `$select` only the fields used, strip quotes from names before a `$search`, and read several messages with one `$batch`. Contract tests run them against the mock and through the real client, so every request they make passes the route checks. Recorded, scrubbed fixtures from the real tenant are added with the checks in section 11.
-- **Tokens and logs.** A missing or expired sign-in raises `SignInRequired`, so the bot can show the sign-in card. Logs record the method, the row (for example `G7`), the status and the time taken, never the URL, its query, a body or the token.
+- **Adapters (Phase 1).** `graph/people.py`, `mail.py` and `calendar.py` turn the Phase 1 rows into typed records. They ask for times in UTC (`Prefer: outlook.timezone="UTC"`) and bodies as plain text, `$select` only the fields used (not on G5, where Microsoft doesn't document it), start the first inbox sync from a given time so it always finishes with a delta link, strip quotes from names before a `$search`, and read several messages with one `$batch`. Contract tests run them against the mock and through the real client, so every request they make passes the route checks. Recorded, scrubbed fixtures from the real tenant are added with the checks in section 11.
+- **Tokens and logs.** A missing or expired sign-in, or a `401` from Graph, raises `SignInRequired`, so the bot can show the sign-in card. Logs record the method, the row (for example `G7`), the status and the time taken, never the URL, its query, a body or the token.
 
 ## 9. Delta queries vs change notifications
 
@@ -354,5 +355,7 @@ These are the **Not verified** items above, turned into a short test script run 
 - [ ] Chat search works with `Chat.Read` (G37), and no extra approval is needed for delegated chat reads.
 - [ ] `GET /me/planner/plans` works with `Tasks.ReadWrite` (G41).
 - [ ] Error codes for expired delta links (section 9).
+- [ ] People search with a quoted name (`$search="Ahmed"`) returns matches (G3). Microsoft's page doesn't show the quoted form.
+- [ ] A batch of 20 message reads (G51) completes, with any requests Outlook throttles retried.
 - [ ] File content (G33, G34) redirects to an https `*.sharepoint.com` host, as the client requires (Phase 2).
 - [x] Sign-in passes the tenant's Conditional Access from the localhost redirect. Done on 14 December 2026 with the pilot account and MFA: all 15 Part A permissions were granted, and a token was then refreshed silently from the encrypted cache.

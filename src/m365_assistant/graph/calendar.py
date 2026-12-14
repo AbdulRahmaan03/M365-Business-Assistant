@@ -15,7 +15,7 @@ from .types import GraphApi, GraphError, Json, UserContext
 
 EVENT_FIELDS = (
     "id,subject,start,end,isAllDay,isCancelled,isOnlineMeeting,organizer,attendees,location,onlineMeeting,"
-    "webLink,responseStatus,type,seriesMasterId,bodyPreview,showAs,sensitivity"
+    "webLink,responseStatus,type,seriesMasterId,bodyPreview,showAs,sensitivity,originalStartTimeZone"
 )
 UTC_TIMES = 'outlook.timezone="UTC"'
 MAX_RANGE = timedelta(days=62)
@@ -47,6 +47,7 @@ class Meeting:
     preview: str
     show_as: str
     is_private: bool
+    zone: str = ""  # the time zone it was created in (Windows name): an all-day event's days are in this zone
     body: str = ""  # only from get_meeting (G20), as plain text
 
 
@@ -88,6 +89,7 @@ def meeting(item: Json, *, with_body: bool = False) -> Meeting:
         preview=text(item, "bodyPreview"),
         show_as=text(item, "showAs"),
         is_private=text(item, "sensitivity").lower() in {"private", "confidential"},
+        zone=text(item, "originalStartTimeZone"),
         body=text(body, "content") if with_body and isinstance(body, dict) else "",
     )
 

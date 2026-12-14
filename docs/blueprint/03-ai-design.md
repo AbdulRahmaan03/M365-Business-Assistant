@@ -155,7 +155,7 @@ The budgets are tuned from the December 2026 bake-off. On this PC's integrated g
 
 **Other rules**
 - **Times.** Every time is given to the model in the user's time zone, with the weekday ("Thu 11 Dec, 15:00 GST").
-- **Sources.** Evidence carries a short ID (`E1`, `F3`, `C2`) instead of a URL. URLs never go into prompts, which keeps prompts small and stops the model from inventing links.
+- **Sources.** Evidence carries a short ID (`E1` email, `F3` file, `C2` chat, `M1` meeting, `P1` person) instead of a URL. URLs never go into prompts, which keeps prompts small and stops the model from inventing links. Links inside content are replaced by `[link]`; the card links to the source.
 - **Conversation state.** It is kept as data (the last result list, the selected meeting), not as summaries. Summarising would cost a model call.
 
 ## 6. Retrieval (RAG)

@@ -132,6 +132,22 @@ async def test_graph_errors_carry_status_and_code() -> None:
     assert len(fake.requests) == 1
 
 
+async def test_a_rejected_token_means_sign_in_again() -> None:
+    fake = FakeGraph(graph_error(401, "InvalidAuthenticationToken"))
+    client, sleeps = make(fake)
+    with pytest.raises(SignInRequired):
+        await client.get(USER, "/me")
+    assert len(fake.requests) == 1 and sleeps.calls == []
+
+
+@pytest.mark.parametrize("reply", [httpx.Response(200, text="<html>proxy</html>"), httpx.Response(200, json=[1])])
+async def test_a_reply_that_isnt_graph_json_is_an_error(reply: httpx.Response) -> None:
+    client, _ = make(FakeGraph(reply))
+    with pytest.raises(GraphError) as caught:
+        await client.get(USER, "/me")
+    assert caught.value.code == "BadResponse"
+
+
 # -- retries ------------------------------------------------------------------------------------------------
 
 
@@ -253,7 +269,7 @@ async def test_paging_stops_at_the_page_limit() -> None:
     fake = FakeGraph(handler=lambda _: page)
     client, _ = make(fake)
     items, delta = await client.get_all(USER, "/me/messages", max_pages=3)
-    assert len(items) == 3 and delta is None and len(fake.requests) == 4
+    assert len(items) == 3 and delta is None and len(fake.requests) == 3  # no page fetched and thrown away
 
 
 async def test_a_batch_of_documented_reads_is_sent() -> None:

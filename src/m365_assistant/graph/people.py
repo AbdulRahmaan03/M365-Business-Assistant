@@ -11,7 +11,6 @@ from .types import GraphApi, Json, UserContext
 PROFILE_FIELDS = "id,displayName,mail,userPrincipalName,jobTitle,preferredLanguage"
 DIRECTORY_FIELDS = "id,displayName,mail,userPrincipalName,jobTitle,department"
 PEOPLE_FIELDS = "id,displayName,scoredEmailAddresses,jobTitle,department,companyName,userPrincipalName"
-SETTINGS_FIELDS = "timeZone,language,workingHours,dateFormat,timeFormat"
 MAX_NAME = 100
 _UNSAFE = re.compile(r'["\\]')
 
@@ -104,7 +103,7 @@ def _add(found: dict[str, Colleague], item: Json, email: str, source: str) -> No
 
 # G5
 async def get_mailbox_settings(graph: GraphApi, user: UserContext) -> MailboxSettings:
-    settings = await graph.get(user, "/me/mailboxSettings", params={"$select": SETTINGS_FIELDS})
+    settings = await graph.get(user, "/me/mailboxSettings")  # small; Microsoft doesn't document $select here
     hours = settings.get("workingHours") or {}
     language = settings.get("language") or {}
     zone = hours.get("timeZone") or {}

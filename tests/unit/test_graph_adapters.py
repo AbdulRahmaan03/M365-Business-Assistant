@@ -13,7 +13,7 @@ import pytest
 
 from m365_assistant.graph import GraphClient, GraphError, Json, UserContext, calendar, mail, people
 from m365_assistant.graph.mock import MockGraph
-from m365_assistant.graph.paging import BATCH_SIZE, graph_datetime, segment, utc_param
+from m365_assistant.graph.paging import BATCH_SIZE, batch_get, graph_datetime, segment, utc_param
 
 
 class Recorder:
@@ -164,16 +164,53 @@ async def test_large_reads_are_split_into_batches_of_twenty(graph: MockGraph, om
     assert [len(c[4]["requests"]) for c in recorder.calls] == [20, 5]  # type: ignore[index]
 
 
+class Sleeps:
+    def __init__(self) -> None:
+        self.calls: list[float] = []
+
+    async def __call__(self, seconds: float) -> None:
+        self.calls.append(seconds)
+
+
+async def test_throttled_batch_requests_are_sent_again(graph: MockGraph, omar: UserContext) -> None:
+    ids = [h.summary.id for h in (await mail.search_mail(graph, omar, "delivery"))[:3]]
+    paths = [f"/me/messages/{i}" for i in ids]
+    graph.inject_failure("/me/messages/", GraphError(429, "ApplicationThrottled", "Slow down.", retry_after=3))
+    recorder, sleeps = Recorder(graph), Sleeps()
+    results = await batch_get(recorder, omar, paths, sleep=sleeps)
+    assert all(not isinstance(r, GraphError) for r in results)
+    assert [r["id"] for r in results] == ids  # type: ignore[index]
+    assert sleeps.calls == [3.0]
+    assert [len(c[4]["requests"]) for c in recorder.calls] == [3, 1]  # type: ignore[index]  # only the throttled one again
+
+
+async def test_a_batch_request_throttled_three_times_is_an_error(graph: MockGraph, omar: UserContext) -> None:
+    (hit, *_) = await mail.search_mail(graph, omar, "delivery")
+    for _ in range(3):
+        graph.inject_failure("/me/messages/", GraphError(503, "ServiceUnavailable", "Busy."))
+    sleeps = Sleeps()
+    (result,) = await batch_get(graph, omar, [f"/me/messages/{hit.summary.id}"], sleep=sleeps)
+    assert isinstance(result, GraphError) and result.status == 503
+    assert sleeps.calls == [1.0, 2.0]
+
+
 # -- G10 inbox changes --------------------------------------------------------------------------------------
 
 
-async def test_inbox_changes_start_full_then_report_nothing_new(graph: MockGraph, omar: UserContext) -> None:
-    first = await mail.inbox_changes(graph, omar)
+async def test_inbox_changes_start_from_a_time_then_report_nothing_new(graph: MockGraph, omar: UserContext) -> None:
+    first = await mail.inbox_changes(graph, omar, received_since=graph.now - timedelta(days=30))
     assert first.messages and first.delta_link and first.removed_ids == []
     received = [m.received for m in first.messages]
     assert received == sorted(received)  # type: ignore[type-var]
     again = await mail.inbox_changes(graph, omar, delta_link=first.delta_link)
     assert again.messages == [] and again.delta_link
+
+
+async def test_the_first_inbox_sync_needs_a_start_time(graph: MockGraph, omar: UserContext) -> None:
+    recorder = Recorder(graph)
+    with pytest.raises(GraphError):
+        await mail.inbox_changes(recorder, omar)
+    assert recorder.calls == []
 
 
 async def test_inbox_changes_since_a_time(graph: MockGraph, omar: UserContext) -> None:
@@ -272,6 +309,9 @@ def test_graph_datetimes() -> None:
     assert graph_datetime(None) is None and graph_datetime({"dateTime": ""}) is None
     with pytest.raises(GraphError):
         graph_datetime({"dateTime": "2027-01-22T16:00:00", "timeZone": "Arabian Standard Time"})
+    assert graph_datetime("2027-01-22T16:00:00.1234567+04:00") == expected  # the offset survives the trimming
+    with pytest.raises(GraphError):
+        graph_datetime("yesterday")
 
 
 def test_ids_stay_one_path_segment() -> None:
