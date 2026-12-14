@@ -100,7 +100,7 @@ gantt
 ### Technical tasks
 1. `identity/`: MSAL auth code + PKCE, the DPAPI-encrypted cache, link codes, the Playground binding in local mode, sign-out. **Built on 14 December 2026**, with the sign-in pages (`web/`) and the sign-in cards. The pilot account signed in with MFA the same day, and all 15 Part A permissions were granted. Still to show for the acceptance criterion: a different account refused in the live app (covered by unit tests).
 2. `graph/client.py`: concurrency limits, `Retry-After` for reads, no write retries, paging, `$batch`, and redaction of URLs and tokens. **Built on 14 December 2026** and tested against a fake Graph ([04 §8](04-microsoft-365-integration.md#8-throttling-paging-and-batching)). It hasn't called the real Graph yet: the first real call is the G1 check in task 8.
-3. Adapters for G1–G3, G5–G7, G10, G18–G20 and G51.
+3. Adapters for G1–G3, G5–G7, G10, G18–G20 and G51. **Built on 14 December 2026** (`graph/people.py`, `mail.py`, `calendar.py`, `paging.py`), with contract tests against the mock and through the real client. Recorded fixtures from the real tenant come with task 8.
 4. The MCP server with the first read tools: `people_resolve`, `mailbox_settings`, `mail_search`, `mail_read`, `calendar_view`.
 5. The LangGraph skeleton: pre-router, planner (`plan-request` skill), the briefing workflow, and mail "find".
 6. Jobs: inbox triage (delta, every 5 minutes), the briefing at 07:00 with catch-up on start, and the nightly retention purge.

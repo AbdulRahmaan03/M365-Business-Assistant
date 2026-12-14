@@ -1,0 +1,167 @@
+"""G6, G7, G10 and G51: search mail, read messages as plain text, and new inbox mail since last time.
+
+Subjects, previews and bodies are untrusted content: the tools spotlight them before a model sees them (03 §5),
+and nothing here logs them.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from datetime import date, datetime
+
+from .paging import batch_get, get_all, graph_datetime, segment, utc_param
+from .records import Address, address, addresses, removed, text
+from .types import GraphApi, GraphError, Json, UserContext
+
+SUMMARY_FIELDS = (
+    "id,subject,from,toRecipients,ccRecipients,receivedDateTime,hasAttachments,importance,isRead,"
+    "conversationId,webLink,bodyPreview"
+)
+MESSAGE_FIELDS = f"{SUMMARY_FIELDS},body"
+TEXT_BODY = {"Prefer": 'outlook.body-content-type="text"'}
+INBOX_DELTA = "/me/mailFolders/inbox/messages/delta"
+MAX_SEARCH = 25  # Graph's limit for message search (04 G6)
+MAX_QUERY = 500
+_HIGHLIGHT = re.compile(r"</?c0>|<ddd/>")
+_QUOTES = re.compile(r'["\\]')
+
+
+@dataclass(frozen=True, slots=True)
+class MailSummary:
+    id: str
+    subject: str
+    sender: Address | None
+    to: tuple[Address, ...]
+    cc: tuple[Address, ...]
+    received: datetime | None
+    has_attachments: bool
+    importance: str
+    is_read: bool
+    conversation_id: str
+    web_link: str
+    preview: str
+
+
+@dataclass(frozen=True, slots=True)
+class MailMessage:
+    summary: MailSummary
+    body: str  # plain text, as Outlook converts it
+
+
+@dataclass(frozen=True, slots=True)
+class MailHit:
+    summary: MailSummary
+    snippet: str  # Microsoft Search's summary around the matched words, without its highlight tags
+
+
+@dataclass(frozen=True, slots=True)
+class InboxChanges:
+    messages: list[MailSummary]  # new or changed, oldest first
+    removed_ids: list[str]  # deleted or moved out of the inbox
+    delta_link: str | None  # keep it for next time; None means start again next time
+
+
+def summary(item: Json) -> MailSummary:
+    return MailSummary(
+        id=text(item, "id"),
+        subject=text(item, "subject"),
+        sender=address(item.get("from") or item.get("sender")),
+        to=addresses(item.get("toRecipients")),
+        cc=addresses(item.get("ccRecipients")),
+        received=graph_datetime(item.get("receivedDateTime")),
+        has_attachments=item.get("hasAttachments") is True,
+        importance=text(item, "importance") or "normal",
+        is_read=item.get("isRead") is True,
+        conversation_id=text(item, "conversationId"),
+        web_link=text(item, "webLink"),
+        preview=text(item, "bodyPreview"),
+    )
+
+
+def message(item: Json) -> MailMessage:
+    body = item.get("body") or {}
+    if isinstance(body, dict) and str(body.get("contentType", "text")).lower() != "text":
+        raise GraphError(502, "UnexpectedBody", "Graph returned an HTML body although plain text was asked for.")
+    return MailMessage(summary(item), text(body, "content") if isinstance(body, dict) else "")
+
+
+# G6
+def mail_query(words: str, *, sender: str | None = None, since: date | None = None, until: date | None = None) -> str:
+    """The KQL for a mail search. The user's words pass through as KQL; the sender is quoted; dates are whole
+    days (until is inclusive)."""
+    parts = [" ".join(words.split())[:MAX_QUERY]] if words.strip() else []
+    if sender and (who := " ".join(_QUOTES.sub(" ", sender).split())[:200]):
+        parts.append(f'from:"{who}"')
+    if since:
+        parts.append(f"received>={since.isoformat()}")
+    if until:
+        parts.append(f"received<={until.isoformat()}")
+    if not parts:
+        raise GraphError(400, "BadRequest", "A mail search needs words, a sender or dates.")
+    return " ".join(parts)
+
+
+async def search_mail(
+    graph: GraphApi,
+    user: UserContext,
+    words: str,
+    *,
+    sender: str | None = None,
+    since: date | None = None,
+    until: date | None = None,
+    size: int = 10,
+) -> list[MailHit]:
+    """Messages the user can open, newest first, with the three most relevant moved to the top."""
+    request = {
+        "entityTypes": ["message"],
+        "query": {"queryString": mail_query(words, sender=sender, since=since, until=until)},
+        "from": 0,
+        "size": max(1, min(size, MAX_SEARCH)),
+        "enableTopResults": True,
+    }
+    reply = await graph.read_post(user, "/search/query", {"requests": [request]})
+    hits: list[MailHit] = []
+    for result in reply.get("value", []):
+        for container in result.get("hitsContainers", []):
+            for hit in container.get("hits", []):
+                resource = hit.get("resource") or {}
+                if isinstance(resource, dict) and text(resource, "id"):
+                    hits.append(MailHit(summary(resource), _HIGHLIGHT.sub("", text(hit, "summary"))))
+    return hits
+
+
+# G7
+async def read_message(graph: GraphApi, user: UserContext, message_id: str) -> MailMessage:
+    item = await graph.get(
+        user, f"/me/messages/{segment(message_id)}", params={"$select": MESSAGE_FIELDS}, headers=TEXT_BODY
+    )
+    return message(item)
+
+
+# G7 through G51
+async def read_messages(graph: GraphApi, user: UserContext, message_ids: list[str]) -> list[MailMessage | GraphError]:
+    """Several messages in as few calls as possible ($batch, 20 a call), in the order asked."""
+    paths = [f"/me/messages/{segment(i)}?$select={MESSAGE_FIELDS}" for i in message_ids]
+    results = await batch_get(graph, user, paths, headers=TEXT_BODY)
+    return [r if isinstance(r, GraphError) else message(r) for r in results]
+
+
+# G10
+async def inbox_changes(
+    graph: GraphApi, user: UserContext, *, delta_link: str | None = None, received_since: datetime | None = None
+) -> InboxChanges:
+    """New, changed and removed inbox mail since `delta_link`. Without one, the inbox from `received_since`
+    (or all of it) is returned as new, with a delta link for next time."""
+    headers = {"Prefer": "odata.maxpagesize=50"}
+    if delta_link:
+        items, next_delta = await get_all(graph, user, delta_link, headers=headers)
+    else:
+        params = {"$select": SUMMARY_FIELDS}
+        if received_since:
+            params["$filter"] = f"receivedDateTime ge {utc_param(received_since)}"
+        items, next_delta = await get_all(graph, user, INBOX_DELTA, params=params, headers=headers)
+    gone = [text(i, "id") for i in items if removed(i)]
+    changed = [summary(i) for i in items if not removed(i)]
+    changed.sort(key=lambda m: (m.received is None, m.received or datetime.min))
+    return InboxChanges(changed, gone, next_delta)

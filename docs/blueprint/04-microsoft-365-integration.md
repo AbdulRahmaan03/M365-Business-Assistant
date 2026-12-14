@@ -295,6 +295,7 @@ Every Graph call in the code must have a row here (rule 2 in [AGENTS.md](../../A
 - **Writes.** POST or PATCH only, each with the approved action's UUID, run once per action ID, and never retried, not even after a network error.
 - **Paging.** Up to 20 pages per call. Next links are followed exactly as Graph gives them.
 - **Downloads.** Follow the redirect only to an https `*.sharepoint.com` host, without the `Authorization` header, up to 25 MB. The host is **Not verified** for our tenant: see section 11.
+- **Adapters (Phase 1).** `graph/people.py`, `mail.py` and `calendar.py` turn the Phase 1 rows into typed records. They ask for times in UTC (`Prefer: outlook.timezone="UTC"`) and bodies as plain text, `$select` only the fields used, strip quotes from names before a `$search`, and read several messages with one `$batch`. Contract tests run them against the mock and through the real client, so every request they make passes the route checks. Recorded, scrubbed fixtures from the real tenant are added with the checks in section 11.
 - **Tokens and logs.** A missing or expired sign-in raises `SignInRequired`, so the bot can show the sign-in card. Logs record the method, the row (for example `G7`), the status and the time taken, never the URL, its query, a body or the token.
 
 ## 9. Delta queries vs change notifications

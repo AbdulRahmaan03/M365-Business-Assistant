@@ -355,7 +355,9 @@ src/m365_assistant/
 ├── graph/              async Graph client (throttling, paging, batching) and one adapter per area
 │   ├── client.py       the real client: documented routes only, limits, retries for reads, no write retries
 │   ├── routes.py       one route per 04 §6 row, shared by the client and the mock
-│   ├── mail.py, calendar.py, files.py, chats.py, people.py, tasks.py, search.py
+│   ├── paging.py       paging, $batch (20 a call), Graph times as UTC, IDs as safe path segments
+│   ├── people.py, mail.py, calendar.py   Phase 1 adapters (G1–G3, G5–G7, G10, G18–G20, G51): typed records
+│   ├── files.py, chats.py, tasks.py      later phases
 │   └── mock/           mock Graph over the synthetic company (Phase 0 and tests)
 ├── tools/              the M365 MCP server: read tools and propose_* write tools
 ├── agent/              LangGraph graph: state, router, capped tool loop; schemas.py, skills.py (Phase 0)

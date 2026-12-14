@@ -28,6 +28,7 @@ from uuid import UUID, uuid4
 
 import httpx
 
+from .paging import MAX_PAGES, get_all
 from .routes import Route, match_route
 from .types import GraphError, Json, UserContext
 
@@ -40,7 +41,6 @@ CHAT_INTERVAL_S = 1.0  # Teams: 1 request per second per chat
 MAX_ATTEMPTS = 3
 MAX_WAIT_S = 60.0  # the longest Retry-After we honour inside one request
 RETRY_STATUSES = frozenset({429, 503, 504})
-MAX_PAGES = 20
 MAX_DOWNLOAD_BYTES = 25 * 1024 * 1024
 # Where Graph's file-content redirect may point. Not verified for this tenant: a Phase 2 real-tenant check (G33).
 DOWNLOAD_HOST_SUFFIXES = (".sharepoint.com",)
@@ -124,18 +124,8 @@ class GraphClient:
         headers: dict[str, str] | None = None,
         max_pages: int = MAX_PAGES,
     ) -> tuple[list[Json], str | None]:
-        """Every item across `@odata.nextLink` pages, and the `@odata.deltaLink` if Graph gave one (delta
-        queries keep only the latest). Stops after `max_pages` pages."""
-        items: list[Json] = []
-        page = await self.get(user, path, params=params, headers=headers)
-        for _ in range(max_pages):
-            items.extend(page.get("value", []))
-            next_link = page.get("@odata.nextLink")
-            if not next_link:
-                return items, page.get("@odata.deltaLink")
-            page = await self.get(user, next_link, headers=headers)
-        log.warning("Graph paging stopped after %s pages", max_pages)
-        return items, None
+        """Every item across next links, and the delta link if any (see paging.get_all)."""
+        return await get_all(self, user, path, params=params, headers=headers, max_pages=max_pages)
 
     # -- checks ---------------------------------------------------------------------------------------------------
 
