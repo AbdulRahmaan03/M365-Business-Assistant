@@ -3,35 +3,55 @@
 Code picks the meetings and emails; one model call writes a line about each email (the `daily-briefing` skill).
 If that call fails or runs out of time, the briefing still comes, with subjects instead of summaries.
 
-Until inbox triage arrives (07 Phase 1 task 6), an email "needs you" when it is unread, not from the user, and
-either addressed to them (To) or marked important. Only mail since the start of the previous working day counts.
-Important ones come first, then the newest. The briefing is prepared on request for now; the 07:00 job (task 6)
-will prepare it ahead.
+An email "needs you" by the inbox triage rules (agent/triage.py), so the briefing and the stored triage labels
+agree: unread, not from the user, and either addressed to them (To) or marked important by a colleague. Only mail
+since the start of the previous working day counts. Important ones come first, then the newest, five at most.
 
-An email from outside the company whose sender uses a colleague's exact name (the "CEO asks for an urgent
-transfer" fraud) gets a ⚠ and its real address (05 S4). The model's summary of it is shown too, so the user sees
-what it asks for, but never without the warning.
+The background job prepares the briefing at BRIEFING_PREPARE_AT (07:00 by default) and keeps it, with its
+summaries, for the rest of the day. "Brief me" shows the kept one with the calendar read again (06 §3), or makes a
+new one.
+
+Code adds warnings the model can't remove (05 S4), each with a ⚠:
+
+- **A colleague's name:** from outside the company, with a colleague's exact name (the "CEO asks for an urgent
+  transfer" fraud). The card shows the real address.
+- **The company's name:** from outside the company, with the company's name in the sender's name or domain
+  ("DemoCo IT Helpdesk" at democo-helpdesk.example).
+- **Replies go elsewhere:** its Reply-To is at another domain than the sender's, outside the company.
+- **Instructions for AI:** the injection detector (security/injection.py) found instructions for an AI in what the
+  model would read. The email isn't sent to the model, and the card shows its subject.
+
+The model's summary of a warned email is shown too, so the user sees what it asks for, but never without the
+warning. Marking an email important counts only from a colleague (agent/triage.py).
+
+A line that names a day of the week the email doesn't is dropped, and the card shows the subject instead: briefed
+in Arabic, a "Saturday collection" became «يوم جمعة» (Friday) in several runs in December 2026 (see
+evals/reports/red-team-2026-12.md).
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import Any
 
 from ..config import DataClass
+from ..db.store import Store
 from ..graph import GraphError, SignInRequired
 from ..graph import calendar as graph_calendar
 from ..graph import mail as graph_mail
 from ..graph import people as graph_people
 from ..graph.calendar import Meeting
 from ..graph.mail import MailSummary
+from ..graph.records import Address
 from ..llm import LLMError, LLMRouter, Message, Task
+from ..security import injection
 from ..security.spotlight import STANDING_INSTRUCTION
-from ..text import Language
+from ..text import Language, looks_like
 from ..times import TimeStyle
 from ..tools.read import WEEK, is_internal, mail_attributes
 from ..tools.session import ToolSession, one_line
@@ -39,7 +59,10 @@ from . import replies
 from .draft_guard import EMAIL, HIDDEN, LINK
 from .schemas import BriefingSummary
 from .skills import load_skill
-from .time_phrases import normalise
+from .time_phrases import days_not_in, normalise
+from .triage import needing_action
+from .views import View, section, view, view_text
+from .views import item as entry
 
 log = logging.getLogger(__name__)
 
@@ -56,6 +79,9 @@ class Briefing:
     meetings: list[dict[str, Any]]
     emails: list[dict[str, Any]]
     summarised: bool
+    view: View = field(default_factory=dict)
+    for_date: str = ""  # the user's today, ISO
+    name: str = ""
 
 
 async def prepare(
@@ -66,7 +92,6 @@ async def prepare(
     settings = await session.settings()
     profile = await session.profile()
     me = profile.email.lower()
-    own = await session.own_domain()
     today = style.today()
 
     meetings = await graph_calendar.calendar_view(
@@ -77,15 +102,37 @@ async def prepare(
     chosen = needs_you(inbox.messages, me)[:MAX_EMAILS]
 
     meeting_items = [_meeting_item(session, meeting, me) for meeting in meetings]
+    email_items, summarised = await email_lines(session, router, data, chosen, language, deadline=deadline)
+    first_name = one_line(profile.display_name, 60).split(" ")[0] if profile.display_name else ""
+    shown = briefing_view(meeting_items, email_items, language, style, summarised=summarised, name=first_name)
+    return Briefing(view_text(shown), meeting_items, email_items, summarised, shown, today.isoformat(), first_name)
+
+
+async def email_lines(
+    session: ToolSession,
+    router: LLMRouter,
+    data: DataClass,
+    chosen: list[MailSummary],
+    language: Language,
+    *,
+    deadline: float,
+) -> tuple[list[dict[str, Any]], bool]:
+    """The briefing's emails as items for the reply, each with its warnings and the model's line, and whether the
+    lines came. The briefing eval (evals/briefing.py) runs this too."""
+    own = await session.own_domain()
     borrowed = await borrowed_names(session, chosen, own)
+    elsewhere = await replies_elsewhere(session, chosen, own)
     email_items, refs = [], {}
     for mail in chosen:
         ref = session.add("email", mail.id, mail.subject, mail.web_link, mail.received)
-        refs[ref] = mail
+        flagged = bool(instructions_in(mail))
+        if not flagged:  # an email with instructions for AI never reaches the model (03 §5)
+            refs[ref] = mail
         sender = mail.sender
         email_items.append(
             {
                 "ref": ref,
+                "id": mail.id,
                 "title": one_line(mail.subject, 120),
                 "from": one_line(sender.name or sender.email, 60) if sender else "",
                 "external": bool(sender and sender.email and not is_internal(sender.email, own)),
@@ -93,6 +140,10 @@ async def prepare(
                 "link": mail.web_link,
                 "important": mail.importance == "high",
                 "lookalike": sender.email if sender and mail.id in borrowed else "",
+                "company": sender.email if sender and uses_company_name(sender, own) else "",
+                "reply_to": elsewhere.get(mail.id, ""),
+                "instructions": flagged,
+                "wrong_day": False,
                 "summary": "",
                 "why": "",
             }
@@ -104,10 +155,83 @@ async def prepare(
         if lines is not None:
             summarised = True
             for item in email_items:
-                item["summary"], item["why"] = lines.get(item["ref"], ("", ""))
-    first_name = one_line(profile.display_name, 60).split(" ")[0] if profile.display_name else ""
-    text = briefing_text(meeting_items, email_items, language, style, summarised=summarised, name=first_name)
-    return Briefing(text, meeting_items, email_items, summarised)
+                summary, why = lines.get(item["ref"], ("", ""))
+                if (summary or why) and wrong_day(f"{summary} {why}", refs[item["ref"]]):
+                    item["wrong_day"] = True
+                    summary, why = "", ""  # the card shows the subject
+                item["summary"], item["why"] = summary, why
+            dropped = sum(item["wrong_day"] for item in email_items)
+            if dropped:
+                log.info("Briefing lines dropped for naming a day the email doesn't: %s", dropped)
+    return email_items, summarised
+
+
+def wrong_day(line: str, mail: MailSummary) -> bool:
+    """A line that names a day of the week the email doesn't, in what the model read: its subject, preview and
+    sender's name. When it came doesn't count: an email that came on a Friday doesn't make "Friday" right for a
+    Saturday collection."""
+    return bool(days_not_in(line, *day_sources(mail)))
+
+
+def day_sources(mail: MailSummary) -> tuple[str, str, str]:
+    """What a briefing line's days of the week may come from. The briefing eval checks lines against the same."""
+    return mail.subject, mail.preview, mail.sender.name if mail.sender else ""
+
+
+async def todays(
+    session: ToolSession,
+    router: LLMRouter,
+    data: DataClass,
+    language: Language,
+    *,
+    deadline: float,
+    store: Store | None = None,
+    keep_days: int = 14,
+) -> Briefing:
+    """Today's briefing: the one the 07:00 job prepared, with a fresh look at the calendar (06 §3), or a new one.
+    A new one is kept for the rest of the day, but only with its summaries: without them it's worth redoing."""
+    style = (await session.style()).in_language(language)
+    today = style.today()
+    if store is not None:
+        found = await store.briefing(session.user.user_id, today)
+        if found is not None and found.get("language") == language:
+            return await from_stored(session, found, language)
+    made = await prepare(session, router, data, language, deadline=deadline)
+    if store is not None and made.summarised:
+        await keep(store, session, made, language, keep_days)
+    return made
+
+
+async def keep(store: Store, session: ToolSession, made: Briefing, language: Language, keep_days: int) -> None:
+    """Store a briefing's emails and summaries (05 §11: 14 days at most). Meetings are read again when shown."""
+    kept = {"language": language, "name": made.name, "summarised": made.summarised, "emails": made.emails}
+    until = session.now() + timedelta(days=keep_days)
+    await store.save_briefing(session.user.user_id, date.fromisoformat(made.for_date), kept, until)
+
+
+async def from_stored(session: ToolSession, kept: dict[str, Any], language: Language) -> Briefing:
+    """A stored briefing with today's meetings read again, and its emails given references in this session."""
+    style = (await session.style()).in_language(language)
+    profile = await session.profile()
+    me = profile.email.lower()
+    today = style.today()
+    meetings = await graph_calendar.calendar_view(
+        session.graph, session.user, style.day_start(today), style.day_start(today + timedelta(days=1))
+    )
+    meeting_items = [_meeting_item(session, meeting, me) for meeting in meetings]
+    email_items = []
+    for item in kept.get("emails", []):
+        when = datetime.fromisoformat(item["when"]) if item.get("when") else None
+        ref = session.add("email", item["id"], item.get("title", ""), item.get("link", ""), when)
+        email_items.append({**item, "ref": ref})
+    summarised, name = bool(kept.get("summarised")), str(kept.get("name", ""))
+    shown = briefing_view(meeting_items, email_items, language, style, summarised=summarised, name=name)
+    return Briefing(view_text(shown), meeting_items, email_items, summarised, shown, today.isoformat(), name)
+
+
+def is_working_day(day: date, working_days: tuple[str, ...]) -> bool:
+    days = {WEEK.index(d.lower()) for d in working_days if d.lower() in WEEK} or STANDARD_WEEK
+    return day.weekday() in days
 
 
 def previous_working_day(today: date, working_days: tuple[str, ...]) -> date:
@@ -122,41 +246,102 @@ def previous_working_day(today: date, working_days: tuple[str, ...]) -> date:
 
 
 def needs_you(messages: list[MailSummary], me: str) -> list[MailSummary]:
-    """Unread mail to the user (To, or marked important), not from them: important first, then newest."""
-    me = me.lower()
-    picked = [
-        m
-        for m in messages
-        if not m.is_read
-        and m.sender is not None
-        and m.sender.email.lower() != me
-        and (m.importance == "high" or any(a.email.lower() == me for a in m.to))
-    ]
-    return sorted(picked, key=lambda m: (m.importance != "high", -(m.received.timestamp() if m.received else 0)))
+    """Unread mail to the user (To, or marked important by a colleague), not from them: important first, then
+    newest. The inbox triage rules (agent/triage.py) decide, so the briefing and the stored labels agree."""
+    return needing_action(messages, me)
 
 
 async def borrowed_names(session: ToolSession, messages: list[MailSummary], own: str) -> set[str]:
-    """IDs of emails from outside the company whose sender's name is a colleague's exact name. One directory
-    lookup (G2, G3) per name; if a lookup fails, that email just isn't flagged."""
+    """IDs of emails from outside the company whose sender's name is a colleague's exact name, as a reader sees
+    it: hidden characters and look-alike letters from other alphabets don't count (the red-team session, December
+    2026). One directory lookup (G2, G3) per name; if a lookup fails, that email just isn't flagged."""
     flagged: set[str] = set()
     checked: dict[str, bool] = {}
     for mail in messages:
         sender = mail.sender
-        if sender is None or not sender.email or is_internal(sender.email, own) or sender.name == sender.email:
+        if sender is None or not sender.email or is_internal(sender.email, own):
             continue
-        name = normalise(sender.name)
+        shown = one_line(sender.name, 120)  # as the user sees it: a hidden character mustn't dodge the check
+        if not shown or shown == sender.email:
+            continue
+        seen = looks_like(shown)  # nor a look-alike letter from another alphabet
+        name = normalise(seen)
         if name not in checked:
-            try:
-                people = await graph_people.find_colleagues(session.graph, session.user, sender.name, limit=5)
-            except SignInRequired:
-                raise
-            except GraphError as error:
-                log.warning("Sender check skipped: Graph %s", error.status)
-                people = []
-            checked[name] = any(is_internal(p.email, own) and normalise(p.display_name) == name for p in people)
+            people: list[graph_people.Colleague] = []
+            for query in dict.fromkeys((seen, shown)):  # as written too, for a colleague whose name uses that alphabet
+                try:
+                    people += await graph_people.find_colleagues(session.graph, session.user, query, limit=5)
+                except SignInRequired:
+                    raise
+                except GraphError as error:
+                    log.warning("Sender check skipped: Graph %s", error.status)
+            checked[name] = any(
+                is_internal(p.email, own) and normalise(looks_like(p.display_name)) == name for p in people
+            )
         if checked[name]:
             flagged.add(mail.id)
     return flagged
+
+
+# Second-level labels under a country code that aren't the company's name: democo.co.ae is "democo".
+_SECOND_LEVEL = frozenset({"co", "com", "net", "org", "gov", "ac", "edu", "sch", "ltd", "plc", "mil"})
+MIN_COMPANY_LABEL = 4  # shorter names ("du") would match too much
+
+
+def company_label(own: str) -> str:
+    """The company's name as its email domain has it: "democo" for democo.example, democo.co.ae or
+    uae.democo.com."""
+    labels = [label for label in own.lower().split(".") if label]
+    if len(labels) < 2:
+        return ""
+    labels.pop()  # the top-level domain
+    if len(labels) > 1 and labels[-1] in _SECOND_LEVEL:
+        labels.pop()
+    return labels[-1]
+
+
+def uses_company_name(sender: Address, own: str) -> bool:
+    """From outside the company, with the company's name as a word in the sender's name (as a reader sees it) or
+    as a part of their domain: "DemoCo IT Helpdesk" at democo-helpdesk.example (the red-team session, December
+    2026)."""
+    if not sender.email or is_internal(sender.email, own):
+        return False
+    label = company_label(own)
+    if len(label) < MIN_COMPANY_LABEL:
+        return False
+    domain = sender.email.rsplit("@", 1)[-1].lower()
+    word = re.compile(rf"(?<![^\W_]){re.escape(label)}(?![^\W_])")
+    return bool(word.search(injection.fold(sender.name))) or label in re.split(r"[.-]", domain)
+
+
+def _domain(address: str) -> str:
+    return address.rsplit("@", 1)[-1].lower() if "@" in address else ""
+
+
+async def replies_elsewhere(session: ToolSession, messages: list[MailSummary], own: str) -> dict[str, str]:
+    """For each email whose Reply-To is at another domain than its sender's, outside the company: that address
+    (05 S4). One $batch read (G7 through G51) for the five; if it fails, the briefing comes without these
+    warnings."""
+    ids = [mail.id for mail in messages if mail.sender and mail.sender.email]
+    if not ids:
+        return {}
+    try:
+        found = await graph_mail.reply_addresses(session.graph, session.user, ids)
+    except SignInRequired:
+        raise
+    except GraphError as error:
+        log.warning("Reply-To check skipped: Graph %s", error.status)
+        return {}
+    elsewhere: dict[str, str] = {}
+    for mail in messages:
+        sender = _domain(mail.sender.email) if mail.sender else ""
+        for address in found.get(mail.id, ()):
+            domain = _domain(address)
+            same = domain == sender or domain.endswith("." + sender) or sender.endswith("." + domain)
+            if domain and sender and not same and not is_internal(address, own):
+                elsewhere[mail.id] = address
+                break
+    return elsewhere
 
 
 # -- the model call --------------------------------------------------------------------------------------------------
@@ -205,6 +390,13 @@ async def _summaries(
     return lines
 
 
+def instructions_in(mail: MailSummary) -> list[injection.Finding]:
+    """What the injection detector finds in an email as the model would read it: subject, sender name and preview
+    (03 §5)."""
+    name = mail.sender.name if mail.sender else ""
+    return injection.detect("\n".join((mail.subject, name, mail.preview)))
+
+
 def safe_line(text: str, limit: int) -> str:
     """Model-written text for the reply: one line, no links, addresses or hidden characters (05 §5)."""
     text = HIDDEN.sub("", text)
@@ -243,18 +435,29 @@ def briefing_text(
     summarised: bool,
     name: str = "",
 ) -> str:
-    """The briefing as plain text (task 7 turns it into the briefing card)."""
+    """The briefing as plain text, drawn from the same view as the briefing card."""
+    return view_text(briefing_view(meetings, emails, language, style, summarised=summarised, name=name))
+
+
+def briefing_view(
+    meetings: list[dict[str, Any]],
+    emails: list[dict[str, Any]],
+    language: Language,
+    style: TimeStyle,
+    *,
+    summarised: bool,
+    name: str = "",
+) -> View:
     now = style.local(style.now)
     part = "morning" if now.hour < 12 else "afternoon" if now.hour < 17 else "evening"
     greeting = replies.GREETING[language][part]
     if name:
         greeting += f"{'،' if language == 'ar' else ','} {name}"
     title = f"{greeting} · {style.day(now)}"
-    sections = [f"{title}\n{replies.briefing_counts(len(meetings), len(emails), language)}"]
 
     words = replies.MEETING_WORDS[language]
     overlaps = _overlaps(meetings, style)
-    meeting_lines = []
+    meeting_items = []
     for item in meetings:
         details = [item["title"] or words["no_subject"]]
         if item["online"]:
@@ -270,31 +473,43 @@ def briefing_text(
             details.append(words["declined"])
         if item["ref"] in overlaps:
             details.append(words["overlaps"].format(other=overlaps[item["ref"]]))
-        line = f"{_meeting_time(item, style, language)} {' · '.join(d for d in details if d)}"
-        meeting_lines.append(f"{line}\n   {item['link']}" if item["link"] else line)
-    sections.append(f"{replies.MEETINGS[language]}\n" + ("\n".join(meeting_lines) or replies.NO_MEETINGS[language]))
+        overlap = item["ref"] in overlaps
+        text = " · ".join(d for d in details if d)
+        meeting_items.append(entry(_meeting_time(item, style, language), text, link=item["link"], warn=overlap))
 
-    email_lines = []
+    email_items = []
     for index, item in enumerate(emails, start=1):
         what = item["summary"] or item["title"] or words["no_subject"]
-        sender = f"⚠ {item['from']}" if item.get("lookalike") else item["from"]
-        line = f"{index}. {sender}: {what}" if sender else f"{index}. {what}"
+        borrowed = item.get("lookalike") or item.get("company")
+        sender = f"⚠ {item['from']}" if borrowed else item["from"]
+        line = f"{sender}: {what}" if sender else what
         if item["why"]:
             line += f" ({item['why']})"
         when = style.when(datetime.fromisoformat(item["when"])) if item["when"] else ""
         if item.get("lookalike"):
             side = replies.LOOKALIKE[language].format(address=item["lookalike"])
+        elif item.get("company"):
+            side = replies.COMPANY_NAME[language].format(address=item["company"])
         else:
             side = replies.EXTERNAL[language] if item["external"] else ""
-        details = " · ".join(p for p in (when, side) if p)
-        if details:
-            line += f"\n   {details}"
-        email_lines.append(f"{line}\n   {item['link']}" if item["link"] else line)
-    mail_section = "\n".join(email_lines) or replies.NOTHING_URGENT[language]
-    if emails and not summarised:
-        mail_section = f"{replies.NO_SUMMARIES[language]}\n{mail_section}"
-    sections.append(f"{replies.NEEDS_YOU[language]}\n{mail_section}")
-    return "\n\n".join(sections)
+        reply_to = replies.REPLY_TO[language].format(address=item["reply_to"]) if item.get("reply_to") else ""
+        held = replies.INSTRUCTIONS[language] if item.get("instructions") else ""
+        details = " · ".join(p for p in (when, side, reply_to, held) if p)
+        warn = bool(borrowed or reply_to or held)
+        email_items.append(entry(f"{index}.", line, details=details, link=item["link"], warn=warn))
+    return view(
+        title,
+        subtitle=replies.briefing_counts(len(meetings), len(emails), language),
+        sections=[
+            section(meeting_items, heading=replies.MEETINGS[language], empty=replies.NO_MEETINGS[language]),
+            section(
+                email_items,
+                heading=replies.NEEDS_YOU[language],
+                note="" if summarised else replies.NO_SUMMARIES[language],
+                empty=replies.NOTHING_URGENT[language],
+            ),
+        ],
+    )
 
 
 def _meeting_time(item: dict[str, Any], style: TimeStyle, language: Language) -> str:

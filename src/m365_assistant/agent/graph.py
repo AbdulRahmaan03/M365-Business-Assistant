@@ -28,14 +28,16 @@ from langgraph.runtime import Runtime
 from langgraph.types import Command, interrupt
 
 from ..config import DataClass
+from ..db.store import Store
 from ..llm import LLMRouter
 from ..text import Language
-from ..tools.session import ToolSession
+from ..tools.session import ToolSession, one_line
 from . import briefing as briefing_workflow
 from . import find as find_workflow
 from . import replies
 from .planner import plan_request, unclear
 from .schemas import RequestPlan
+from .views import view_text
 
 # Said without a model call (06 §8): normalised to lower case, single spaces and no end punctuation.
 BRIEFING_PHRASES = frozenset(
@@ -81,6 +83,8 @@ class AgentContext:
     deadline: float  # time.monotonic() by which the turn must end
     progress: Callable[[str], None]
     clock: Callable[[], datetime]  # real time, for expiring questions: DemoCo's clock stands still
+    store: Store | None = None  # today's briefing, prepared by the 07:00 job
+    keep_days: int = 14
 
 
 def is_briefing_request(text: str) -> bool:
@@ -128,6 +132,7 @@ async def find_prepare(
         pending = {
             "kind": "person",
             "question": find_workflow.question(name, options, language),
+            "heading": replies.WHICH_PERSON_HEADING[language].format(name=one_line(name, 60)),
             "options": options,
             "asked_at": runtime.context.clock().isoformat(),
             "language": language,
@@ -158,21 +163,33 @@ async def find_search(state: AgentState, runtime: Runtime[AgentContext]) -> dict
     if some_words:
         search = {**search, "notes": [*search.get("notes", []), replies.SOME_WORDS_NOTE[language]]}
     style = (await context.session.style()).in_language(language)
-    text = find_workflow.results_text(results, search, language, style)
+    shown = find_workflow.results_view(results, search, language, style)
     return {
         "results": results,
         "sources": context.session.export_sources(),
-        "reply": reply("results", text, results=results, notes=search.get("notes", [])),
+        "reply": reply("results", view_text(shown), results=results, notes=search.get("notes", []), view=shown),
     }
 
 
 async def briefing(state: AgentState, runtime: Runtime[AgentContext]) -> dict[str, Any]:
     context, language = runtime.context, state["language"]
     context.progress(replies.PREPARING_BRIEFING[language])
-    prepared = await briefing_workflow.prepare(
-        context.session, context.router, context.data, language, deadline=context.deadline
+    prepared = await briefing_workflow.todays(
+        context.session,
+        context.router,
+        context.data,
+        language,
+        deadline=context.deadline,
+        store=context.store,
+        keep_days=context.keep_days,
     )
-    data = {"meetings": prepared.meetings, "emails": prepared.emails, "summarised": prepared.summarised}
+    data = {
+        "meetings": prepared.meetings,
+        "emails": prepared.emails,
+        "summarised": prepared.summarised,
+        "view": prepared.view,
+        "date": prepared.for_date,
+    }
     return {
         "results": prepared.emails,
         "sources": context.session.export_sources(),

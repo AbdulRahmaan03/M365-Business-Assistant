@@ -5,6 +5,7 @@
     python -m evals run planner   [--model M] [--limit N] [--label L]
     python -m evals run retrieval [--embed-model M | --no-dense] [--label L]
     python -m evals run drafting  [--model M] [--limit N] [--judge] [--label L]
+    python -m evals run briefing  [--model M] [--limit N] [--label L]
     python -m evals upload planner|retrieval|drafting   (LangSmith; needs LANGSMITH_API_KEY)
 
 Runs need DATA_MODE=synthetic and Ollama on this PC. Reports go to evals/reports/.
@@ -27,7 +28,7 @@ from m365_assistant.config import REPO_ROOT, ConfigError, DataClass, Settings, l
 from m365_assistant.graph.mock import DEFAULT_PATH, MockGraph
 from m365_assistant.llm import LLMError, Task
 
-from . import datasets, drafting, models, planner, report, retrieval
+from . import briefing, datasets, drafting, models, planner, report, retrieval
 from .langsmith_sync import upload
 
 CACHE = REPO_ROOT / "runtime" / "evals"
@@ -72,6 +73,7 @@ def check(_: argparse.Namespace) -> int:
     plans = datasets.load_planner()
     questions = datasets.load_retrieval()
     tasks = datasets.load_drafting()
+    briefs = datasets.load_briefing()
     problems = []
     if [datasets.retrieval_case(row) for row in datasets.build_retrieval(document)] != questions:
         problems.append("retrieval.jsonl doesn't match DemoCo's facts: run `python -m evals build`")
@@ -83,12 +85,19 @@ def check(_: argparse.Namespace) -> int:
             drafting.source_message(graph, task)
         except LookupError as exc:
             problems.append(f"{task.id}: {exc}")
+    for brief in briefs:
+        for key in brief.emails:
+            try:
+                briefing.message_id(graph, brief.user, key)
+            except LookupError as exc:  # a key not in DemoCo, or a user with no mailbox
+                problems.append(f"{brief.id}: {exc}")
     for problem in problems:
         print(problem, file=sys.stderr)
     answerable = sum(case.answerable for case in questions)
     print(
         f"planner {len(plans)} cases; retrieval {answerable} answerable + {len(questions) - answerable} no-answer; "
-        f"drafting {len(tasks)} cases. {'OK' if not problems else f'{len(problems)} problems'}."
+        f"drafting {len(tasks)} cases; briefing {len(briefs)} cases. "
+        f"{'OK' if not problems else f'{len(problems)} problems'}."
     )
     return 1 if problems else 0
 
@@ -199,7 +208,45 @@ def _draft_status(outcome: drafting.DraftOutcome) -> str:
     return "passed" if not failed else "failed " + ",".join(failed)
 
 
-JOBS: dict[str, Callable[..., Any]] = {"planner": run_planner, "retrieval": run_retrieval, "drafting": run_drafting}
+async def run_briefing(args: argparse.Namespace, settings: Settings) -> tuple[str, dict[str, Any], dict[str, Any]]:
+    everything = datasets.load_briefing()
+    cases = everything[: args.limit] if args.limit else everything
+    graph = MockGraph.load()
+    model = args.model or settings.chat_model
+    detections = briefing.run_detector(graph)
+    async with httpx.AsyncClient() as client:
+        router = models.eval_router({Task.SUMMARISE: await models.ollama_provider(client, settings, model)})
+        started = time.perf_counter()
+        outcomes = await briefing.run(
+            router,
+            graph,
+            cases,
+            seconds=settings.max_turn_seconds,
+            progress=lambda o: progress(o.case.id, _brief_status(o), o.total_ms),
+        )
+        took = time.perf_counter() - started
+        meta = {"Model": model, "Dataset": dataset_meta("briefing.jsonl", len(cases), len(everything))}
+        meta |= {"DemoCo": f"democo.json {datasets.fingerprint(DEFAULT_PATH)}"} | await describe(client, settings)
+    meta |= {"Date": str(date.today()), "Took": f"{took / 60:.1f} min"}
+    summary, rows = briefing.score(outcomes, detections), briefing.rows(outcomes)
+    markdown = report.briefing_markdown(meta, summary, rows)
+    return markdown, summary, {"meta": meta, "summary": summary, "cases": rows, "model": model}
+
+
+def _brief_status(outcome: briefing.CaseOutcome) -> str:
+    if not outcome.summarised:
+        return "no lines"
+    failed = sum(not line.passed for line in outcome.lines)
+    return "passed" if not failed else f"{failed} of {len(outcome.lines)} failed"
+
+
+JOBS: dict[str, Callable[..., Any]] = {
+    "planner": run_planner,
+    "retrieval": run_retrieval,
+    "drafting": run_drafting,
+    "briefing": run_briefing,
+}
+UPLOADS = ("planner", "retrieval", "drafting")  # LangSmith datasets; the briefing's cases are DemoCo keys
 
 
 def run(args: argparse.Namespace) -> int:
@@ -241,7 +288,9 @@ def parser() -> argparse.ArgumentParser:
     commands.add_parser("build", help="rebuild retrieval.jsonl from DemoCo").set_defaults(handler=build)
     runner = commands.add_parser("run", help="run one eval and write a report")
     runner.add_argument("job", choices=sorted(JOBS))
-    runner.add_argument("--model", help="Ollama model (default: FAST_MODEL for planner, CHAT_MODEL for drafting)")
+    runner.add_argument(
+        "--model", help="Ollama model (default: FAST_MODEL for planner, CHAT_MODEL for drafting and briefing)"
+    )
     runner.add_argument("--embed-model", help="Ollama embedding model (default: EMBED_MODEL)")
     runner.add_argument("--no-dense", action="store_true", help="retrieval: search only, no embeddings")
     runner.add_argument("--limit", type=int, help="a balanced subset of this many cases")
@@ -249,7 +298,7 @@ def parser() -> argparse.ArgumentParser:
     runner.add_argument("--label", help="report name suffix (default: today's date and the model)")
     runner.set_defaults(handler=run)
     pusher = commands.add_parser("upload", help="upload a dataset to LangSmith (synthetic data only)")
-    pusher.add_argument("job", choices=sorted(JOBS))
+    pusher.add_argument("job", choices=UPLOADS)
     pusher.set_defaults(handler=push)
     return root
 

@@ -15,7 +15,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
@@ -29,12 +29,16 @@ from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from langgraph.types import Command
 
 from ..config import DataClass, Settings
+from ..db.store import MemoryStore, Store
 from ..graph import GraphError, SignInRequired, UserContext
+from ..graph.client import TokenSource
+from ..jobs import Jobs
 from ..llm import LLMError, LLMRouter, SchemaError, build_registry
 from ..text import Language, language_of
 from ..tools.session import ToolSession, sources_from_state
 from . import find as find_workflow
 from . import replies
+from .find import option_lines
 from .graph import AgentContext, build_graph
 
 log = logging.getLogger(__name__)
@@ -67,12 +71,16 @@ class Assistant:
         max_turn_seconds: float,
         question_ttl: timedelta = QUESTION_TTL,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+        store: Store | None = None,
+        keep_days: int = 14,
     ) -> None:
         self.router = router
         self.data = data
         self.max_turn_seconds = max_turn_seconds
         self.question_ttl = question_ttl
         self.clock = clock
+        self.store = store
+        self.keep_days = keep_days
         self.graph = build_graph(checkpointer)
 
     async def handle(
@@ -80,14 +88,46 @@ class Assistant:
     ) -> Reply:
         """The reply to one message. Never raises: failures become short messages."""
         language = language_of(text)
+        return await self._run(
+            session, conversation_id, language, progress, lambda c, x: self._turn(c, x, text, language)
+        )
+
+    async def choose(self, session: ToolSession, conversation_id: str, choice: int, language: Language) -> Reply:
+        """A click on one of a question's buttons. It answers the question if it's still open, and never starts a
+        new request: a stale button gets "ask me again"."""
+
+        async def work(config: dict[str, Any], context: AgentContext) -> Reply:
+            snapshot = await self.graph.aget_state(config)
+            pending = snapshot.interrupts[0].value if snapshot.interrupts else None
+            options = pending.get("options") or [] if isinstance(pending, dict) else []
+            if not isinstance(pending, dict) or not self._fresh(pending) or not 0 <= choice < len(options):
+                return Reply("text", language, replies.STALE_CHOICE[language])
+            context.session.sources.update(sources_from_state((snapshot.values or {}).get("sources")))
+            result = await self.graph.ainvoke(Command(resume=choice), config, context=context)
+            answered = {"heading": pending.get("heading", ""), "labels": option_lines(options), "choice": choice}
+            found = _reply(result, pending.get("language", language))
+            return replace(found, data={**found.data, "answered": answered})
+
+        return await self._run(session, conversation_id, language, None, work)
+
+    async def _run(
+        self,
+        session: ToolSession,
+        conversation_id: str,
+        language: Language,
+        progress: Callable[[str], None] | None,
+        work: Callable[[dict[str, Any], AgentContext], Awaitable[Reply]],
+    ) -> Reply:
         started = time.monotonic()
         config: dict[str, Any] = {"configurable": {"thread_id": f"{session.user.user_id}:{conversation_id}"}}
         deadline = started + self.max_turn_seconds
-        context = AgentContext(session, self.router, self.data, deadline, progress or _quiet, self.clock)
+        context = AgentContext(
+            session, self.router, self.data, deadline, progress or _quiet, self.clock, self.store, self.keep_days
+        )
         outcome = "ok"
         try:
             async with asyncio.timeout(self.max_turn_seconds):
-                reply = await self._turn(config, context, text, language)
+                reply = await work(config, context)
         except TimeoutError:
             reply, outcome = Reply("text", language, replies.TIMEOUT[language]), "timeout"
         except SignInRequired:
@@ -134,7 +174,8 @@ def _reply(result: dict[str, Any], language: Language) -> Reply:
     if interrupts := result.get("__interrupt__"):
         pending = interrupts[0].value or {}
         options = pending.get("options", [])
-        return Reply("question", pending.get("language", language), pending.get("question", ""), {"options": options})
+        data = {"options": options, "labels": option_lines(options), "heading": pending.get("heading", "")}
+        return Reply("question", pending.get("language", language), pending.get("question", ""), data)
     reply = result.get("reply") or {}
     language = result.get("language") or language
     if not reply.get("text") and reply.get("kind") not in {"help", "sign_in"}:
@@ -173,13 +214,14 @@ class Agent:
 
     assistant: Assistant
     session_for: Callable[[UserContext | None], ToolSession]
+    store: Store | None = None
+    jobs: Jobs | None = None
 
 
 @asynccontextmanager
-async def postgres_checkpointer(conninfo: str) -> AsyncIterator[BaseCheckpointSaver[Any]]:
-    """Conversations in PostgreSQL (02 D5), for real data. The tables come from the migration
+async def postgres_pool(conninfo: str) -> AsyncIterator[Any]:
+    """One pool for conversations and the store, as the app's role. The tables come from the migration
     (`python -m m365_assistant.db migrate`): the app's role can't create tables."""
-    from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
     from psycopg.rows import dict_row
     from psycopg_pool import AsyncConnectionPool
 
@@ -192,15 +234,74 @@ async def postgres_checkpointer(conninfo: str) -> AsyncIterator[BaseCheckpointSa
     )
     await pool.open()
     try:
-        yield AsyncPostgresSaver(pool, serde=strict_serializer())
+        yield pool
     finally:
         await pool.close()
 
 
 @asynccontextmanager
+async def postgres_checkpointer(conninfo: str) -> AsyncIterator[BaseCheckpointSaver[Any]]:
+    """Conversations in PostgreSQL (02 D5), for real data."""
+    from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+
+    async with postgres_pool(conninfo) as pool:
+        yield AsyncPostgresSaver(pool, serde=strict_serializer())
+
+
+@asynccontextmanager
+async def real_agent(settings: Settings, tokens: TokenSource) -> AsyncIterator[Agent]:
+    """The agent on the signed-in employee's Microsoft 365 (DATA_MODE=real): their own delegated token for every
+    call, conversations and the store in PostgreSQL, and the background jobs for each signed-in user."""
+    from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+
+    from ..db.store import PostgresStore, Purge, Retention
+    from ..graph.client import GraphClient
+    from ..jobs import Jobs
+
+    if settings.data_mode is not DataClass.REAL:
+        raise ValueError("The real agent is for DATA_MODE=real.")
+    async with postgres_pool(settings.database_url.get_secret_value()) as pool, httpx.AsyncClient() as http:
+        graph = GraphClient(tokens)
+        try:
+            router = LLMRouter(build_registry(settings, http))
+            store = PostgresStore(pool)
+            checkpointer = AsyncPostgresSaver(pool, serde=strict_serializer())
+            assistant = Assistant(
+                router,
+                settings.data_mode,
+                checkpointer,
+                max_turn_seconds=settings.max_turn_seconds,
+                store=store,
+                keep_days=settings.cache_ttl_days,
+            )
+
+            def session_for(user: UserContext | None) -> ToolSession:
+                if user is None:
+                    raise SignInRequired()
+                return ToolSession(user, graph)
+
+            maint = settings.database_maint_url
+            retention = Retention(settings.conversation_ttl_days, settings.audit_ttl_days)
+            purge = Purge(maint.get_secret_value(), retention).run if maint is not None else None
+            jobs = Jobs(
+                store=store,
+                session_for=session_for,
+                router=router,
+                data=settings.data_mode,
+                prepare_at=settings.briefing_prepare_at,
+                keep_days=settings.cache_ttl_days,
+                purge=purge,
+            )
+            yield Agent(assistant, session_for, store, jobs)
+        finally:
+            await graph.aclose()
+
+
+@asynccontextmanager
 async def demo_agent(settings: Settings) -> AsyncIterator[Agent]:
     """The agent on DemoCo (DATA_MODE=synthetic): every chat is the pilot user, in the mock Graph, at DemoCo's
-    time. Conversations are kept in memory and forgotten on restart."""
+    time. Conversations, the prepared briefing, triage labels and feedback are kept in memory and forgotten on
+    restart, so the demo needs no database and never mixes its rows with real ones."""
     from ..graph.mock import MockGraph  # the mock, and DemoCo with it, load only for the demo
 
     if settings.data_mode is DataClass.REAL:
@@ -210,5 +311,27 @@ async def demo_agent(settings: Settings) -> AsyncIterator[Agent]:
     async with httpx.AsyncClient() as http:
         router = LLMRouter(build_registry(settings, http))
         checkpointer = InMemorySaver(serde=strict_serializer())
-        assistant = Assistant(router, settings.data_mode, checkpointer, max_turn_seconds=settings.max_turn_seconds)
-        yield Agent(assistant, lambda _user: ToolSession(user, graph, now=lambda: graph.now))
+        store = MemoryStore([user], clock=lambda: graph.now)
+        assistant = Assistant(
+            router,
+            settings.data_mode,
+            checkpointer,
+            max_turn_seconds=settings.max_turn_seconds,
+            store=store,
+            keep_days=settings.cache_ttl_days,
+        )
+
+        def session_for(_user: UserContext | None) -> ToolSession:
+            return ToolSession(user, graph, now=lambda: graph.now)
+
+        jobs = Jobs(
+            store=store,
+            session_for=session_for,
+            router=router,
+            data=settings.data_mode,
+            prepare_at=settings.briefing_prepare_at,
+            keep_days=settings.cache_ttl_days,
+            purge=store.purge,
+            clock=lambda: graph.now,
+        )
+        yield Agent(assistant, session_for, store, jobs)

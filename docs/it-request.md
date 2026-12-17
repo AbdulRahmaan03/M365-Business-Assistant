@@ -98,7 +98,7 @@ The pilot app can be deleted after part C is live.
    | `OnlineMeetings.Read` | No | Find a meeting's details from its calendar entry |
    | `OnlineMeetingTranscript.Read.All` | **Yes** | Read transcripts of the user's meetings, to draft minutes and action items |
    | `Team.ReadBasic.All`, `Channel.ReadBasic.All` | No | List the user's teams and channels |
-   | `ChannelMessage.Read.All` | **Yes** | Read channel conversations, to summarise them |
+   | `ChannelMessage.Read.All` | **Yes** | Read channel conversations, to summarise them. Microsoft's search also needs it to search the user's own chats |
    | `ChannelMessage.Send` | No | Post a channel reply, only after the user confirms |
 
 5. Please confirm that **Graph access to meeting transcripts** is not turned off for our tenant. If it is, the transcript API returns `GraphAccessToTranscriptsDisabled`.

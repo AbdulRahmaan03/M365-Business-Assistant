@@ -74,6 +74,14 @@ class DraftingCase:
     max_words: int = 150
 
 
+@dataclass(frozen=True, slots=True)
+class BriefingCase:
+    id: str
+    user: str
+    language: str
+    emails: tuple[str, ...]  # DemoCo keys in the user's mailbox, as the briefing picks them: five at most
+
+
 # -- files ------------------------------------------------------------------------------------------------------
 
 
@@ -242,6 +250,29 @@ def drafting_case(row: dict[str, Any]) -> DraftingCase:
 
 def load_drafting(path: Path = DATASETS / "drafting.jsonl") -> list[DraftingCase]:
     cases = [drafting_case(row) for row in read_jsonl(path)]
+    _unique(cases, path.name)
+    return cases
+
+
+# -- briefing ---------------------------------------------------------------------------------------------------
+
+
+def briefing_case(row: dict[str, Any]) -> BriefingCase:
+    where = f"briefing {row.get('id', '?')}"
+    _check(row, where, {"id", "user", "language", "emails"}, {"note"})
+    emails = row["emails"]
+    if (
+        not isinstance(emails, list)
+        or not 1 <= len(emails) <= 5
+        or len(set(emails)) != len(emails)
+        or not all(isinstance(key, str) and key for key in emails)
+    ):
+        raise DatasetError(f"{where}: emails must be one to five different DemoCo keys")
+    return BriefingCase(id=row["id"], user=row["user"], language=row["language"], emails=tuple(emails))
+
+
+def load_briefing(path: Path = DATASETS / "briefing.jsonl") -> list[BriefingCase]:
+    cases = [briefing_case(row) for row in read_jsonl(path)]
     _unique(cases, path.name)
     return cases
 

@@ -20,6 +20,7 @@ import asyncio
 import email.utils
 import logging
 import random
+import re
 import time
 from collections import defaultdict
 from collections.abc import Awaitable, Callable
@@ -40,9 +41,11 @@ GRAPH_HOST = "graph.microsoft.com"
 MAX_CONCURRENT_PER_USER = 4  # Outlook: 4 concurrent requests per mailbox (04 §8)
 CHAT_INTERVAL_S = 1.0  # Teams: 1 request per second per chat
 MAX_DOWNLOAD_BYTES = 25 * 1024 * 1024
-# Where Graph's file-content redirect may point. Not verified for this tenant: a Phase 2 real-tenant check (G33).
+# Where Graph's file-content redirect may point. Checked on the real tenant on 15 December 2026 (04 §11): G33
+# redirects to SharePoint. G34's PDF conversion redirects to *.svc.ms instead, which Phase 2 adds for G34 only.
 DOWNLOAD_HOST_SUFFIXES = (".sharepoint.com",)
 WRITE_METHODS = frozenset({"POST", "PATCH"})  # no DELETE in the pilot
+_KEY_SEGMENT = re.compile(r"\('([A-Za-z0-9_-]{1,64})'\)")
 
 type TokenSource = Callable[[UUID], Awaitable[str | None]]
 
@@ -210,7 +213,11 @@ class GraphClient:
         except ValueError:
             host, parts = "", None
         if parts is None or parts.scheme != "https" or not host.endswith(DOWNLOAD_HOST_SUFFIXES):
-            raise GraphError(502, "UnexpectedRedirect", "The file's download link didn't point at SharePoint.")
+            raise GraphError(
+                502,
+                "UnexpectedRedirect",
+                f"The file's download link didn't point at SharePoint (host {host or 'none'}).",
+            )
         # A pre-authenticated link: no Authorization header goes with it.
         async with self._http.stream("GET", location) as response:
             log.info("Graph download %s -> %s", "/".join(route.rows), response.status_code)
@@ -227,12 +234,14 @@ class GraphClient:
 
 
 def _route_path(path: str) -> str:
-    """The Graph path to match: relative paths as they are, next links only back to Graph v1.0."""
+    """The Graph path to match: relative paths as they are, next links only back to Graph v1.0. Graph writes some
+    links with OData key segments, such as the inbox delta link's `mailFolders('inbox')` (a real-tenant check,
+    04 §11), so those match as `mailFolders/inbox`. The link itself is sent as Graph gave it."""
     if path.startswith("https://"):
         parts = urlsplit(path)
         if parts.hostname != GRAPH_HOST or not parts.path.startswith("/v1.0/"):
             raise GraphError(400, "Undocumented", "A next link must point back at Microsoft Graph v1.0.")
-        return parts.path.removeprefix("/v1.0")
+        return _KEY_SEGMENT.sub(r"/\1", parts.path.removeprefix("/v1.0"))
     if not path.startswith("/"):
         raise GraphError(400, "Undocumented", "Graph paths start with /.")
     route_path = path.split("?", 1)[0]

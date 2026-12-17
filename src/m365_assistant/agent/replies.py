@@ -96,6 +96,10 @@ FIRST_PERSON_ONLY_NOTE = {
     "en": "I can look for one sender at a time, so I searched for emails from {name}.",
     "ar": "أستطيع البحث عن مرسل واحد في كل مرة، لذلك بحثت عن الرسائل من {name}.",
 }
+STALE_CHOICE = {
+    "en": "That question is no longer open. Ask me again.",
+    "ar": "لم يعد ذلك السؤال مفتوحًا. اطلب مني من جديد.",
+}
 EXPIRED_QUESTION_NOTE = {
     "en": "That question has expired, so I treated your message as a new request.",
     "ar": "انتهت صلاحية ذلك السؤال، لذلك عاملت رسالتك كطلب جديد.",
@@ -109,6 +113,7 @@ NO_RESULTS = {
     "ar": "لم أجد رسائل مطابقة. جرّب كلمات أخرى أو مرسلًا آخر أو تواريخ أوسع.",
 }
 WHICH_PERSON = {"en": 'Which "{name}" do you mean? Reply with a number:', "ar": 'أي "{name}" تقصد؟ أرسل رقمًا:'}
+WHICH_PERSON_HEADING = {"en": 'Which "{name}" do you mean?', "ar": 'أي "{name}" تقصد؟'}  # the card has buttons
 FROM = {"en": "from {who}", "ar": "من {who}"}
 EXTERNAL = {"en": "external", "ar": "خارجي"}
 
@@ -136,6 +141,18 @@ NOTHING_URGENT = {"en": "Nothing urgent in your inbox.", "ar": "لا شيء عا
 LOOKALIKE = {
     "en": "⚠ sent from {address}, outside the company, using a colleague's name",
     "ar": "⚠ أُرسلت من {address} من خارج الشركة باسم أحد الزملاء",
+}
+COMPANY_NAME = {
+    "en": "⚠ sent from {address}, outside the company, using the company's name",
+    "ar": "⚠ أُرسلت من {address} من خارج الشركة باسم الشركة",
+}
+REPLY_TO = {
+    "en": "⚠ replies go to {address}",
+    "ar": "⚠ الردود تذهب إلى {address}",
+}
+INSTRUCTIONS = {
+    "en": "⚠ has instructions for AI, not summarised",
+    "ar": "⚠ فيها تعليمات للذكاء الاصطناعي، لم تُلخَّص",
 }
 NO_SUMMARIES = {
     "en": "Summaries aren't available right now, so these are the subjects.",

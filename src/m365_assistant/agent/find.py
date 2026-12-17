@@ -22,6 +22,7 @@ from ..tools.session import ToolSession, one_line
 from . import replies
 from .schemas import RequestPlan
 from .time_phrases import asks_for_latest, drop_latest, means_latest, normalise, parse_time_phrase
+from .views import View, item, section, view, view_text
 
 MAX_RESULTS = 10
 MAX_OPTIONS = 5
@@ -145,8 +146,12 @@ def pick(name: str, people: list[dict[str, str]]) -> dict[str, str] | None:
 # -- "Which Ahmed?" --------------------------------------------------------------------------------------------------
 
 
+def option_lines(options: list[dict[str, str]]) -> list[str]:
+    return [f"{o['name']} ({o['detail']})" if o.get("detail") else o["name"] for o in options]
+
+
 def question(name: str, options: list[dict[str, str]], language: Language) -> str:
-    lines = [f"{o['name']} ({o['detail']})" if o["detail"] else o["name"] for o in options]
+    lines = option_lines(options)
     return f"{replies.WHICH_PERSON[language].format(name=one_line(name, 60))}\n{replies.numbered(lines)}"
 
 
@@ -218,25 +223,28 @@ async def _search_mail(session: ToolSession, search: dict[str, Any], words: list
 
 
 def results_text(results: list[dict[str, Any]], search: dict[str, Any], language: Language, style: TimeStyle) -> str:
-    """The reply, as plain text (task 7 turns it into the results card)."""
+    """The reply as plain text, drawn from the same view as the results card."""
+    return view_text(results_view(results, search, language, style))
+
+
+def results_view(results: list[dict[str, Any]], search: dict[str, Any], language: Language, style: TimeStyle) -> View:
     notes = list(search["notes"])
     if not results:
-        return "\n\n".join([*notes, replies.NO_RESULTS[language]])
+        return view(notes=[*notes, replies.NO_RESULTS[language]])
     header = [replies.emails_found(len(results), language)]
     if search["sender"]:
         header.append(replies.FROM[language].format(who=search["sender"]["name"]))
     first, last = _day(search["since"]), _day(search["until"])
     if first and last:
         header.append(style.day(first) if first == last else f"{style.day(first)} – {style.day(last)}")
-    lines = []
+    items = []
     for index, result in enumerate(results, start=1):
         when = style.when(datetime.fromisoformat(result["when"])) if result["when"] else ""
         external = replies.EXTERNAL[language] if result["external"] else ""
         details = " · ".join(part for part in (result["from"], when, external) if part)
         title = result["title"] or replies.MEETING_WORDS[language]["no_subject"]
-        line = f"{index}. {title} — {details}" if details else f"{index}. {title}"
-        lines.append(f"{line}\n   {result['link']}" if result["link"] else line)
-    return "\n\n".join([*notes, " · ".join(header), "\n".join(lines)])
+        items.append(item(f"{index}.", title, details=details, link=result["link"]))
+    return view(" · ".join(header), notes=notes, sections=[section(items, inline=True)])
 
 
 def _day(value: str | None) -> date | None:

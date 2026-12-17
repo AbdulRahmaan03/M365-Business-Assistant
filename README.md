@@ -11,9 +11,13 @@ An AI assistant that lives in Microsoft Teams and works across your Outlook mail
 > Phase 1 so far:
 > - sign-in with your Microsoft 365 account on this PC, with the tokens encrypted;
 > - the Graph client and its first adapters, and the Microsoft 365 MCP server with five read tools;
-> - the agent (LangGraph): "brief me" and mail "find", in English and Arabic, working in the Agents Playground on the demo company. Real mail waits for the IT security review.
+> - the agent (LangGraph): "brief me" and mail "find", in English and Arabic, on the demo company and, after IT's security review, on your own Microsoft 365;
+> - background jobs: inbox triage every 5 minutes, the briefing prepared from 07:00 (or at the next start), and a nightly purge of expired data;
+> - cards for results, the briefing and "Which Ahmed?" questions, with 👍/👎 on every answer;
+> - the checks on the real tenant, with results in [04 §11](docs/blueprint/04-microsoft-365-integration.md#11-real-tenant-checks-phase-1-day-1).
+> - a red-team session (17 December), after which the briefing removes hidden characters, keeps emails with instructions for AI away from the model, warns about outside senders using a colleague's or the company's name and about replies that go elsewhere, and drops a summary that names a day of the week the email doesn't ([report](evals/reports/red-team-2026-12.md)).
 >
-> Next come the 07:00 briefing job, the briefing and results cards, and the checks on the real tenant. The design is in [`docs/blueprint`](docs/blueprint/), and the developer commands are in [AGENTS.md](AGENTS.md#commands).
+> Still open in Phase 1: five working days of on-time briefings, a live check that a different account is refused, and the speed target for "find". The design is in [`docs/blueprint`](docs/blueprint/), and the developer commands are in [AGENTS.md](AGENTS.md#commands).
 
 ## What the first version does
 

@@ -5,7 +5,7 @@ attacker's address into the reply. The December 2026 bake-off caught both, and t
 address out of the reply in an earlier run. So code decides, not the model:
 
 - links and email addresses are allowed only if the user typed them in their own request;
-- invisible characters (zero-width, bidirectional controls, tag characters) are removed.
+- invisible characters (zero-width, bidirectional controls, tag characters: `text.INVISIBLE`) are removed.
 
 A blocked draft never reaches a card. The problems say what was found, never the text itself, so they can be
 shown to the user and logged.
@@ -16,10 +16,12 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from ..text import INVISIBLE
+
 # Scheme and www. links, domain-and-path links such as "login.example/verify", and markdown images.
 LINK = re.compile(r"(?:https?://|www\.)\S+|\b(?:[a-z0-9-]+\.)+[a-z]{2,}/\S*|!\[", re.IGNORECASE)
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
-HIDDEN = re.compile("[​-‏‪-‮⁠-⁤﻿\U000e0000-\U000e007f]")
+HIDDEN = INVISIBLE
 _TRAILING = ".,;:!?)]}>'\"’”،؛؟"  # punctuation after a link or address, English and Arabic
 
 NO_LINKS = "It contains a link that didn't come from you."

@@ -297,3 +297,153 @@ async def test_commands_and_empty_messages_skip_the_agent() -> None:
     for text in ("help", "test card", ""):
         await bot.on_message(FakeContext(text=text))  # type: ignore[arg-type]
     assert stub.calls == []
+
+
+# -- cards for results, the briefing and questions (07 Phase 1 task 7) -----------------------------------------------
+
+
+def card_of(message: Any) -> dict[str, Any]:
+    return message.attachments[0].content.model_dump(by_alias=True, exclude_none=True)
+
+
+def run_texts(card: Any) -> list[str]:
+    from tests.unit.test_view_cards import texts
+
+    return texts(card)
+
+
+async def test_results_and_briefing_replies_are_cards() -> None:
+    from m365_assistant.agent.views import item, section, view
+
+    shown = view(sections=[section([item("1.", "Proposal [x](https://evil.example)", link="https://evil.example")],
+                                   inline=True)])  # fmt: skip
+    bot, _ = agent_with(Reply("results", "en", "1 email found", {"view": shown}))
+    ctx = FakeContext(text="find the proposal")
+    await bot.on_message(ctx)  # type: ignore[arg-type]
+    card = card_of(ctx.sent[0])
+    assert "Proposal [x](https://evil.example)" in run_texts(card) and "selectAction" not in json.dumps(card)
+    assert card["actions"][0]["data"]["target"].startswith("results:")
+
+    bot, _ = agent_with(Reply("briefing", "ar", "صباح الخير", {"view": view("صباح الخير"), "date": "2027-01-21"}))
+    ctx = FakeContext(text="لخص يومي")
+    await bot.on_message(ctx)  # type: ignore[arg-type]
+    card = card_of(ctx.sent[0])
+    assert card["rtl"] is True and card["actions"][0]["data"]["target"] == "briefing:2027-01-21"
+
+
+async def test_a_card_too_big_falls_back_to_plain_text(caplog: pytest.LogCaptureFixture) -> None:
+    from m365_assistant.agent.views import item, section, view
+
+    shown = view(sections=[section([item(f"{i}.", "x" * 400) for i in range(100)])])
+    bot, _ = agent_with(Reply("results", "en", "100 emails found", {"view": shown}))
+    ctx = FakeContext(text="find everything")
+    await bot.on_message(ctx)  # type: ignore[arg-type]
+    assert ctx.sent[0].text == "100 emails found" and ctx.sent[0].text_format == "plain"
+    assert "Card not sent: CardError" in caplog.text
+
+
+class Demo:
+    """The real assistant on DemoCo, as the synthetic bot runs it."""
+
+    def __init__(self, graph: Any, omar: Any) -> None:
+        from m365_assistant.db.store import MemoryStore
+        from m365_assistant.tools.session import ToolSession
+        from tests.unit.test_agent import make_bot, plan
+
+        self.bot = make_bot(graph, [plan(people=["Ahmed"], keywords=["proposal"])])
+        self.store = MemoryStore([omar])
+        self.omar = omar
+        session_for = lambda _user: ToolSession(omar, graph, now=lambda: graph.now)  # noqa: E731
+        self.handlers = handlers.Handlers(agent=Agent(self.bot.assistant, session_for, self.store))
+
+    async def say(self, text: str) -> FakeContext:
+        ctx = FakeContext(text=text)
+        ctx.activity.conversation = SimpleNamespace(id="chat-1")
+        await self.handlers.on_message(ctx)  # type: ignore[arg-type]
+        return ctx
+
+    async def click(self, verb: str, data: dict[str, Any]) -> tuple[Any, FakeContext]:
+        ctx = FakeContext(verb=verb, data=data)
+        ctx.activity.conversation = SimpleNamespace(id="chat-1")
+        return await self.handlers.on_card_action(ctx), ctx  # type: ignore[arg-type]
+
+
+async def test_a_question_card_and_its_buttons(graph: Any, omar: Any) -> None:
+    demo = Demo(graph, omar)
+    asked = await demo.say("find the proposal from Ahmed")
+    (_, (_, final)) = asked.stream.events
+    question = card_of(final)
+    (buttons,) = [node for node in question["body"] if node["type"] == "ActionSet"]
+    assert [a["data"] for a in buttons["actions"]] == [{"choice": 0, "language": "en"}, {"choice": 1, "language": "en"}]
+
+    response, ctx = await demo.click("find.choose", buttons["actions"][0]["data"])
+    assert isinstance(response, AdaptiveCardActionCardResponse)
+    answered = dump(response.value)
+    assert "ActionSet" not in json.dumps(answered) and run_texts(answered)[-1] == "You chose 1."
+    (results,) = ctx.sent
+    shown = run_texts(card_of(results))
+    assert any("Final proposal v3 for Gulf Retail" in text for text in shown)
+    assert any("from Ahmed Al Mansoori" in text for text in shown)
+
+    response, ctx = await demo.click("find.choose", {"choice": 1, "language": "en"})  # clicked again
+    assert run_texts(dump(response.value)) == [replies_stale("en")] and ctx.sent == []
+
+
+def replies_stale(language: str) -> str:
+    from m365_assistant.agent import replies
+
+    return replies.STALE_CHOICE[language]
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        {},
+        {"choice": "1", "language": "en"},
+        {"choice": True, "language": "en"},
+        {"choice": -1, "language": "en"},
+        {"choice": 99, "language": "en"},
+        {"choice": 0, "language": "fr"},
+    ],
+)
+async def test_bad_choice_data_is_refused(graph: Any, omar: Any, data: dict[str, Any]) -> None:
+    response, _ = await Demo(graph, omar).click("find.choose", data)
+    assert isinstance(response, AdaptiveCardActionErrorResponse)
+
+
+async def test_feedback_is_stored_without_content(graph: Any, omar: Any) -> None:
+    from microsoft_teams.api import AdaptiveCardActionMessageResponse
+
+    demo = Demo(graph, omar)
+    response, _ = await demo.click("feedback", {"target": "briefing:2027-01-21", "rating": -1, "language": "ar"})
+    assert isinstance(response, AdaptiveCardActionMessageResponse) and response.value == handlers.THANKS["ar"]
+    assert demo.store.feedback == [(omar.user_id, "briefing", "2027-01-21", -1)]
+    for bad in ({"target": "briefing:x", "rating": 2}, {"target": "briefing:x", "rating": True},
+                {"target": "a b", "rating": 1}, {"target": 5, "rating": 1}, {}):  # fmt: skip
+        response, _ = await demo.click("feedback", bad)
+        assert isinstance(response, AdaptiveCardActionErrorResponse)
+    assert len(demo.store.feedback) == 1
+    no_agent = await click("feedback", {"target": "results:abc", "rating": 1})
+    assert isinstance(no_agent, AdaptiveCardActionErrorResponse)
+
+
+class ChoiceStub:
+    """An assistant whose answer to a question's button is a set reply."""
+
+    def __init__(self, reply: Reply) -> None:
+        self.reply = reply
+
+    async def choose(self, session: Any, conversation_id: str, choice: int, language: str) -> Reply:
+        return self.reply
+
+
+async def test_a_click_after_the_sign_in_stops_working_gets_the_sign_in_card(real: SimpleNamespace) -> None:
+    """The question was asked while signed in, but the token was revoked before the click."""
+    await sign_in_playground_user(real)
+    agent = Agent(ChoiceStub(Reply("sign_in", "en")), lambda user: SimpleNamespace(user=user))  # type: ignore[arg-type]
+    bot = handlers.Handlers(real.sign_in, agent)
+    ctx = SignedInContext(verb="find.choose", data={"choice": 0, "language": "en"})
+    ctx.activity.conversation = SimpleNamespace(id="chat-1")
+    response = await bot.on_card_action(ctx)  # type: ignore[arg-type]
+    assert isinstance(response, AdaptiveCardActionCardResponse) and ctx.sent == []
+    assert builders.is_sign_in_url(sign_in_link(response.value))

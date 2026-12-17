@@ -8,6 +8,7 @@ leak to another site.
 from __future__ import annotations
 
 import html
+from collections.abc import Mapping
 from typing import Any
 
 import uvicorn
@@ -17,6 +18,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from m365_assistant.config import Settings
 from m365_assistant.identity import IdentityStore, SignIn, SignInRefused
 from m365_assistant.identity.service import LINK_CODE_TTL, LOGIN_PATH
+from m365_assistant.web import health
 
 BROWSER_COOKIE = "m365a_signin"
 CALLBACK_PATH = "/auth/callback"
@@ -68,7 +70,10 @@ class LocalPages:
         await response(scope, receive, send)
 
 
-def build_web_app(settings: Settings, sign_in: SignIn, store: IdentityStore) -> FastAPI:
+def build_web_app(
+    settings: Settings, sign_in: SignIn, store: IdentityStore, *, checks: Mapping[str, health.Check] | None = None
+) -> FastAPI:
+    """The sign-in pages and `/healthz`. `checks` adds flags to the health page: Ollama, the jobs, the token cache."""
     api = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     api.add_middleware(LocalPages, port=settings.web_port)
 
@@ -107,8 +112,8 @@ def build_web_app(settings: Settings, sign_in: SignIn, store: IdentityStore) -> 
 
     @api.get("/healthz")
     async def healthz() -> JSONResponse:
-        database = await store.ping()
-        return JSONResponse({"status": "ok" if database else "degraded", "database": database, "sign_in": True})
+        found = {"database": await store.ping(), "sign_in": True, **await health.flags(checks or {})}
+        return JSONResponse({"status": "ok" if all(found.values()) else "degraded", **found})
 
     return api
 

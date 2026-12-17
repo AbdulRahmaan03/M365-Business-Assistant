@@ -185,6 +185,21 @@ class Settings(BaseSettings):
     def tracing_enabled(self) -> bool:
         return self.langsmith_tracing or any(_env_flag(name) for name in _LEGACY_TRACING_VARS)
 
+    def tracing_environment(self) -> dict[str, str]:
+        """The LangSmith settings the SDK must see. It reads only the process environment, not `.env`, so a hide
+        flag set in `.env` would otherwise be ignored while tracing is on in Windows."""
+        if not self.tracing_enabled:
+            return {"LANGSMITH_TRACING": "false"}
+        found = {
+            "LANGSMITH_TRACING": "true",
+            "LANGSMITH_HIDE_INPUTS": str(self.langsmith_hide_inputs).lower(),
+            "LANGSMITH_HIDE_OUTPUTS": str(self.langsmith_hide_outputs).lower(),
+            "LANGSMITH_HIDE_METADATA": str(self.langsmith_hide_metadata).lower(),
+        }
+        if self.langsmith_project:
+            found["LANGSMITH_PROJECT"] = self.langsmith_project
+        return found
+
     def secret_expiry_warning(self, today: date | None = None) -> str | None:
         """A warning from 30 days before the client secret expires, else None."""
         if self.client_secret_expires is None:

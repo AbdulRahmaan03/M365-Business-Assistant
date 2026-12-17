@@ -1,21 +1,25 @@
 """The bot's handlers: commands (help, sign in and out, and the Phase 0 checks), then the agent (Phase 1).
 
 - **Commands** are handled here without a model call (03 §3): help, sign in, sign out, test card, test streaming.
-- **Anything else goes to the agent** (agent/assistant.py), with progress shown within 2 seconds (06 §4). Replies
-  are plain text, so content from Microsoft 365 can't add links or formatting; the cards come with task 7.
-- **With `DATA_MODE=real`** the bot works for signed-in users only: anyone else gets the sign-in card (04 §3). The
-  agent isn't wired to real data until the IT security review (07 Phase 1), so signed-in users still get the echo.
-- **Without an agent** (tests, and real data for now) the bot repeats what it's told, as in Phase 0.
+- **Anything else goes to the agent** (agent/assistant.py), with progress shown within 2 seconds (06 §4). Results,
+  the briefing and questions come back as cards (06 §5), where content from Microsoft 365 is plain text only. Other
+  replies are plain text.
+- **Card clicks:** a question's number buttons (`find.choose`) and 👍/👎 (`feedback`), besides the Phase 0 ones.
+- **With `DATA_MODE=real`** the bot works for signed-in users only: anyone else gets the sign-in card (04 §3), and
+  so does a user whose sign-in stops working, even in the middle of a question.
+- **Without an agent** (some tests) the bot repeats what it's told, as in Phase 0.
 """
 
 from __future__ import annotations
 
 import asyncio
+import logging
 from typing import Any
 
 from microsoft_teams.api import (
     AdaptiveCardActionCardResponse,
     AdaptiveCardActionErrorResponse,
+    AdaptiveCardActionMessageResponse,
     AdaptiveCardInvokeActivity,
     AdaptiveCardInvokeResponse,
     HttpError,
@@ -31,9 +35,13 @@ from m365_assistant.cards import builders
 from m365_assistant.graph import UserContext
 from m365_assistant.identity import LinkedUser, SignIn
 from m365_assistant.text import Language, language_of
+from m365_assistant.tools.session import ToolSession
+
+log = logging.getLogger(__name__)
 
 MAX_ECHO_CHARS = 2000
 MAX_UPDATES = 1000
+MAX_CHOICES = 20
 STREAM_DELAY_S = 0.4  # between streamed pieces, so the Playground shows them arriving
 
 HELP = frozenset({"help", "?", "مساعدة", "ساعدني"})
@@ -61,6 +69,7 @@ NO_USER = {
     "en": "I can't tell who you are from this chat, so I can't sign you in.",
     "ar": "لا أستطيع معرفة هويتك من هذه المحادثة، لذلك لا أستطيع تسجيل دخولك.",
 }
+THANKS = {"en": "Thanks: your feedback helps me improve.", "ar": "شكرًا: ملاحظاتك تساعدني على التحسن."}
 STREAM = {
     "en": (
         "Searching your mail, files and chats…",
@@ -126,12 +135,14 @@ class Handlers:
         if reply.kind == "help":
             return MessageActivityInput().add_card(sdk_card(builders.help_card(reply.language)))
         if reply.kind == "sign_in":
-            teams_id = self._teams_id(ctx) if self.sign_in is not None else None
-            if self.sign_in is None or teams_id is None:
-                return plain(NO_USER[reply.language])
-            url = await self.sign_in.link_url(teams_id)
-            return MessageActivityInput().add_card(sdk_card(builders.sign_in_card(reply.language, url)))
-        return plain(reply.text)
+            again = await self._sign_in_again(ctx, reply.language)
+            return MessageActivityInput().add_card(sdk_card(again)) if again else plain(NO_USER[reply.language])
+        try:
+            card = reply_card(reply)
+        except builders.CardError as error:  # too big, say: the same reply as text is still safe
+            log.warning("Card not sent: %s", type(error).__name__)
+            card = None
+        return MessageActivityInput().add_card(sdk_card(card)) if card is not None else plain(reply.text)
 
     async def on_card_action(self, ctx: ActivityContext[AdaptiveCardInvokeActivity]) -> AdaptiveCardInvokeResponse:
         """An `Action.Execute` click: the reply replaces the card in place (06 §4)."""
@@ -151,7 +162,57 @@ class Handlers:
             if action.verb == "testCard.finish":
                 return card_response(builders.test_card_done(updates))
             return card_response(builders.test_card(typed, updates + 1))
+        if action.verb == "find.choose":
+            return await self._choose(ctx, data)
+        if action.verb == "feedback":
+            return await self._feedback(ctx, data)
         return bad_request("This button isn't supported.")
+
+    async def _choose(self, ctx: ActivityContext[Any], data: dict[str, Any]) -> AdaptiveCardInvokeResponse:
+        """A question's number button: the results arrive as a new message, and the question shows what was
+        chosen. A stale button (an old question, or one already answered) only says so."""
+        choice, language = data.get("choice"), data.get("language")
+        if type(choice) is not int or not 0 <= choice < MAX_CHOICES or language not in ("en", "ar"):
+            return bad_request("This card's data isn't valid.")
+        if self.agent is None:
+            return bad_request("This button isn't supported.")
+        session = await self._card_session(ctx)
+        if session is None:
+            return await self._check_sign_in(ctx, language)
+        reply = await self.agent.assistant.choose(session, conversation_id(ctx), choice, language)
+        if reply.kind == "sign_in":  # the sign-in stopped working while the question was open
+            again = await self._sign_in_again(ctx, language)
+            return card_response(again) if again else bad_request("This chat has no user to sign in.")
+        answered = reply.data.get("answered")
+        if not answered:
+            return card_response(builders.view_card({"notes": [reply.text]}, language))
+        await ctx.send(await self._reply_activity(ctx, reply))
+        return card_response(builders.question_card(answered["heading"], answered["labels"], language, chosen=choice))
+
+    async def _feedback(self, ctx: ActivityContext[Any], data: dict[str, Any]) -> AdaptiveCardInvokeResponse:
+        """👍 or 👎 on a card (FR-X2): the rating and what it was for, never the content. The card stays."""
+        target, rating = data.get("target"), data.get("rating")
+        if not isinstance(target, str) or not builders.FEEDBACK_TARGET.fullmatch(target) or rating not in (1, -1):
+            return bad_request("This card's data isn't valid.")
+        if type(rating) is not int or self.agent is None or self.agent.store is None:
+            return bad_request("This button isn't supported.")
+        session = await self._card_session(ctx)
+        if session is None:
+            return bad_request("Sign in first.")
+        kind, ref = target.split(":", 1)
+        await self.agent.store.add_feedback(session.user.user_id, kind, ref, rating)
+        language = "ar" if data.get("language") == "ar" else "en"
+        return AdaptiveCardActionMessageResponse(value=THANKS[language])
+
+    async def _card_session(self, ctx: ActivityContext[Any]) -> ToolSession | None:
+        """The clicking user's session: the signed-in user with real data, the demo user with synthetic data."""
+        assert self.agent is not None  # noqa: S101 (checked by the callers)
+        if self.sign_in is None:
+            return self.agent.session_for(None)
+        user = await self._signed_in_user(ctx)
+        if user is None:
+            return None
+        return self.agent.session_for(UserContext(user.id, user.entra_oid, user.tenant_id))
 
     # -- sign-in -----------------------------------------------------------------------------------------------
 
@@ -177,6 +238,13 @@ class Handlers:
             return
         url = await self.sign_in.link_url(teams_id)
         await ctx.send(sdk_card(builders.sign_in_card(language, url)))
+
+    async def _sign_in_again(self, ctx: ActivityContext[Any], language: Language) -> builders.Card | None:
+        """A sign-in card with a new link, for a user whose sign-in no longer works. None without a user."""
+        teams_id = self._teams_id(ctx) if self.sign_in is not None else None
+        if self.sign_in is None or teams_id is None:
+            return None
+        return builders.sign_in_card(language, await self.sign_in.link_url(teams_id))
 
     async def _check_sign_in(self, ctx: ActivityContext[Any], language: Language) -> AdaptiveCardInvokeResponse:
         if self.sign_in is None:
@@ -216,6 +284,18 @@ def conversation_id(ctx: ActivityContext[Any]) -> str:
     """The chat's ID: with the user's ID it keys the conversation's state (03 §3)."""
     conversation = getattr(ctx.activity, "conversation", None)
     return str(getattr(conversation, "id", None) or "default")
+
+
+def reply_card(reply: Reply) -> builders.Card | None:
+    """The card for an agent reply, or None when it's plain text."""
+    if reply.kind in {"results", "briefing"} and reply.data.get("view"):
+        ref = reply.data.get("date") if reply.kind == "briefing" else None
+        target = builders.feedback_target(reply.kind, ref or None)
+        return builders.view_card(reply.data["view"], reply.language, feedback=target)
+    if reply.kind == "question" and reply.data.get("labels"):
+        heading = reply.data.get("heading") or reply.text.split("\n", 1)[0]
+        return builders.question_card(heading, reply.data["labels"], reply.language)
+    return None
 
 
 def plain(text: str) -> MessageActivityInput:

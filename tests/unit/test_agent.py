@@ -274,3 +274,34 @@ def test_the_serializer_wont_rebuild_unknown_objects() -> None:
     stored = JsonPlusSerializer().dumps_typed({"x": Payload("run me")})
     assert strict_serializer().loads_typed(stored) == {"x": {"command": "run me"}}  # data, never the object
     assert JsonPlusSerializer(allowed_msgpack_modules=True).loads_typed(stored) == {"x": Payload("run me")}
+
+
+# -- answering with a button (07 Phase 1 task 7) --------------------------------------------------------------------
+
+
+async def test_a_button_answers_the_question_once(graph: MockGraph, omar: UserContext) -> None:
+    bot = make_bot(graph, [plan(people=["Ahmed"], keywords=["proposal"])])
+    question = await bot.say("find the proposal from Ahmed", omar)
+    assert question.data["heading"] == 'Which "Ahmed" do you mean?'
+    assert question.data["labels"][0].startswith("Ahmed Al Mansoori")
+    session = ToolSession(omar, graph, now=lambda: graph.now)
+    answer = await bot.assistant.choose(session, CHAT, 0, "en")
+    assert answer.kind == "results" and "from Ahmed Al Mansoori" in answer.text and answer.data["view"]["sections"]
+    assert answer.data["answered"] == {"heading": question.data["heading"], "labels": question.data["labels"],
+                                       "choice": 0}  # fmt: skip
+    again = await bot.assistant.choose(session, CHAT, 1, "en")
+    assert again.text == replies.STALE_CHOICE["en"] and "answered" not in again.data
+    assert len(bot.fast.calls) == 1  # a click never starts a new request
+
+
+@pytest.mark.parametrize("case", ["out_of_range", "expired", "other_user", "no_question"])
+async def test_stale_buttons_only_say_so(graph: MockGraph, omar: UserContext, ahmed: UserContext, case: str) -> None:
+    bot = make_bot(graph, [plan(people=["Ahmed"], keywords=["proposal"])])
+    if case != "no_question":
+        await bot.say("find the proposal from Ahmed", omar)
+    if case == "expired":
+        bot.clock.now += timedelta(minutes=16)
+    user = ahmed if case == "other_user" else omar
+    session = ToolSession(user, graph, now=lambda: graph.now)
+    reply = await bot.assistant.choose(session, CHAT, 5 if case == "out_of_range" else 0, "ar")
+    assert reply.kind == "text" and reply.text == replies.STALE_CHOICE["ar"]

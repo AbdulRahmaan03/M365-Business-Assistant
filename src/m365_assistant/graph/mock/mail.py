@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html
+import re
 from collections.abc import Iterable
 from dataclasses import replace
 from urllib.parse import quote
@@ -32,6 +33,13 @@ _PREFIX = {"reply": "RE: ", "replyAll": "RE: ", "forward": "FW: "}
 _DRAFT_FIELDS = {"subject", "body", "toRecipients", "ccRecipients", "bccRecipients", "importance"}
 _IMPORTANCE = {"low", "normal", "high"}
 _ATTACHMENT_FIELDS = {"name", "contentType", "size"}
+_FOLDER_SEGMENT = re.compile(r"(?i)(/mailFolders)/(inbox|sentitems)/")
+
+
+def folder_key(link: str) -> str:
+    """Graph writes the folder of a message delta link as an OData key, `mailFolders('inbox')`, rather than as a path
+    segment (a real-tenant check, 04 §11), so the mock writes its links that way too."""
+    return _FOLDER_SEGMENT.sub(r"\1('\2')/", link, count=1)
 
 
 def _dedupe(addresses: Iterable[Address], *, without: str = "") -> list[Address]:
@@ -217,10 +225,10 @@ class MailMixin(MockBase):
         keep = {k: v for k, v in params.items() if k == "$select"}
         if offset + size < len(entries):
             state = {"k": "mail", "f": folder, "from": since, "to": upto, "o": offset + size, "ge": received_from}
-            out["@odata.nextLink"] = self.link(call.path, {**keep, "$skiptoken": self.encode_token(state)})
+            kind, token = "@odata.nextLink", {"$skiptoken": self.encode_token(state)}
         else:
-            state = {"k": "mail", "f": folder, "s": upto}
-            out["@odata.deltaLink"] = self.link(call.path, {**keep, "$deltatoken": self.encode_token(state)})
+            kind, token = "@odata.deltaLink", {"$deltatoken": self.encode_token({"k": "mail", "f": folder, "s": upto})}
+        out[kind] = folder_key(self.link(call.path, {**keep, **token}))
         return out
 
     def _token(self, raw: str, kind: str, scope: str) -> Json:

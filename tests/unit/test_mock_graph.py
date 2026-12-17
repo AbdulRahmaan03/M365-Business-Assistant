@@ -10,6 +10,7 @@ import pytest
 
 from m365_assistant.graph import GraphError, Json, UserContext
 from m365_assistant.graph.mock import MockGraph
+from m365_assistant.graph.mock.mail import folder_key
 from m365_assistant.graph.mock.state import ChatThread
 
 DUBAI = ZoneInfo("Asia/Dubai")
@@ -163,6 +164,18 @@ async def sync(graph: MockGraph, user: UserContext, path: str, **kwargs: object)
         page = await graph.get(user, page["@odata.nextLink"])
 
 
+def test_mock_links_write_the_folder_as_graph_does() -> None:
+    """The real tenant writes the inbox delta link with an OData key, `mailFolders('inbox')` (04 §11)."""
+    base = "https://graph.microsoft.com/v1.0/me"
+    assert folder_key(f"{base}/mailFolders/inbox/messages/delta?$deltatoken=x") == (
+        f"{base}/mailFolders('inbox')/messages/delta?$deltatoken=x"
+    )
+    assert (
+        folder_key(f"{base}/mailFolders/SentItems/messages/delta") == f"{base}/mailFolders('SentItems')/messages/delta"
+    )
+    assert folder_key(f"{base}/messages/delta") == f"{base}/messages/delta"  # no folder: unchanged
+
+
 async def test_g10_inbox_delta(graph: MockGraph, omar: UserContext) -> None:
     items, delta_link = await sync(
         graph, omar, "/me/mailFolders/inbox/messages/delta", headers={"Prefer": "odata.maxpagesize=100"}
@@ -172,6 +185,7 @@ async def test_g10_inbox_delta(graph: MockGraph, omar: UserContext) -> None:
         == len({i["id"] for i in items})
         == len([m for m in graph.mailboxes["omar.haddad"].values() if m.folder == "inbox"])
     )
+    assert "/mailFolders('inbox')/" in delta_link
     nothing_new, delta_link = await sync(graph, omar, delta_link)
     assert nothing_new == []
     graph.deliver("sarah.collins", ["omar.haddad"], "New delivery date", "Can we move it to 3 February?")

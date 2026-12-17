@@ -6,7 +6,15 @@ from datetime import date
 
 import pytest
 
-from m365_assistant.agent.time_phrases import DateRange, asks_for_latest, drop_latest, normalise, parse_time_phrase
+from m365_assistant.agent.time_phrases import (
+    DateRange,
+    asks_for_latest,
+    days_named,
+    days_not_in,
+    drop_latest,
+    normalise,
+    parse_time_phrase,
+)
 
 MONDAY = date(2026, 12, 14)
 WEDNESDAY = date(2026, 12, 16)
@@ -193,3 +201,42 @@ def test_asking_for_the_latest(text: str | None, latest: bool) -> None:
 )
 def test_latest_words_are_not_search_words(keyword: str, kept: str) -> None:
     assert drop_latest(keyword) == kept
+
+
+# -- days of the week in running text (the briefing's weekday check) ------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("text", "days"),
+    [
+        ("Collection on Saturday, not Friday", {4, 5}),
+        ("Received Wed 16 Dec", set()),  # short forms only where asked
+        ("الاستلام يوم السبت وليس يوم جمعة", {4, 5}),
+        ("للأحد وبالخميس والإثنين", {0, 3, 6}),
+        ("يصل يوم الجمعة", {4}),
+        ("أرسل جمعة الكعبي الملف", set()),  # Juma, a name
+        ("احد العملاء طلب اثنين من خميس", set()),  # "one", "two" and a name
+        ("Satur\u200bday", {5}),  # as a reader sees it
+        ("Collection on S\u0430turday", {5}),  # a Cyrillic "a" (U+0430)
+        ("Open Monday to Friday, closed Saturday/Sunday", {0, 4, 5, 6}),
+        ("We work Sunday-Thursday", {3, 6}),
+        ("We collect on Saturdays", {5}),
+        ("الاجتماع يوم الاثنين", {0}),
+        ("يطلب الموافقة على العرضين الاثنين", set()),  # "both quotes"
+        ("كلا الاثنين", set()),  # "both"
+    ],
+)
+def test_days_named_in_running_text(text: str, days: set[int]) -> None:
+    assert days_named(text) == days
+
+
+def test_days_a_line_names_that_its_sources_dont() -> None:
+    assert days_named("Received Wed 16 Dec", source=True) == {2}
+    assert days_named("Office hours Mon-Fri", source=True) == {0, 4}
+    assert days_named("العرضين الاثنين", source=True) == {0}  # an email is read generously
+    assert days_not_in("Open Monday to Friday", "Office hours Mon-Fri") == set()
+    assert days_not_in("Collects on Saturday", "We collect on Saturdays") == set()
+    assert days_not_in("Marina Home wants Friday", "Collection on Saturday") == {4}
+    assert days_not_in("الاستلام يوم السبت", "Collection on Saturday") == set()
+    assert days_not_in("Reply by Wednesday", "Subject: rates", "Wed 16 Dec") == set()
+    assert days_not_in("Due Thursday") == {3}

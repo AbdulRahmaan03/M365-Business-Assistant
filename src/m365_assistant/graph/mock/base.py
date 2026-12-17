@@ -41,6 +41,7 @@ NEVER = "0001-01-01T00:00:00Z"
 LOCALES = {"en": ("en-GB", "English (United Kingdom)"), "ar": ("ar-AE", "Arabic (U.A.E.)")}
 WORK_DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday"]
 WORK_START, WORK_END = 8, 17  # DemoCo's working hours, local time
+_KEY_SEGMENT = re.compile(r"\('([A-Za-z0-9_-]{1,64})'\)")
 _FILTER_CLAUSE = re.compile(r"\s*(\w+)\s+(eq|ne|gt|ge|lt|le)\s+('(?:[^']|'')*'|[\w:.+-]+)\s*", re.IGNORECASE)
 
 
@@ -447,6 +448,8 @@ class MockBase:
             raise GraphError(400, "BadRequest", "Mock: beta endpoints aren't used. 04 §6 lists v1.0 endpoints only.")
         raw_path = re.sub(r"(?i)^/?v1\.0", "", raw_path)
         normalized = "/" + unquote(raw_path).strip("/")
+        # Graph also takes an OData key segment, as in the inbox delta link's `mailFolders('inbox')` (04 §11).
+        normalized = _KEY_SEGMENT.sub(r"/\1", normalized)
         return normalized, dict(parse_qsl(query, keep_blank_values=True))
 
     # -- loading DemoCo -------------------------------------------------------------------------------------------

@@ -384,3 +384,27 @@ async def test_logs_name_the_row_never_the_url_or_token(caplog: pytest.LogCaptur
     assert "Graph GET G7 -> 429" in logged and "Graph GET G7 -> 200" in logged
     for marker in ("TOKEN-MARKER", "MESSAGE-ID-MARKER", "QUERY-MARKER", "SECRET-SUBJECT"):
         assert marker not in logged
+
+
+@pytest.mark.parametrize(
+    ("link", "allowed"),
+    [
+        ("https://graph.microsoft.com/v1.0/me/mailFolders('inbox')/messages/delta?$deltatoken=x", True),
+        ("https://graph.microsoft.com/v1.0/me/mailFolders('Inbox')/messages/delta?$deltatoken=x", True),
+        ("https://graph.microsoft.com/v1.0/me/mailFolders('sentitems')/messages/delta?$deltatoken=x", True),
+        ("https://graph.microsoft.com/v1.0/me/mailFolders('drafts')/messages/delta?$deltatoken=x", False),
+        ("https://graph.microsoft.com/v1.0/me/mailFolders('in/../box')/messages/delta", False),
+        ("https://graph.microsoft.com/v1.0/users('someone')/messages", False),
+    ],
+)
+async def test_delta_links_with_key_segments(link: str, allowed: bool) -> None:
+    """The real inbox delta link is written `mailFolders('inbox')` (04 §11): it matches G10, and is sent unchanged."""
+    fake = FakeGraph(httpx.Response(200, json={"value": []}))
+    client, _ = make(fake)
+    if allowed:
+        await client.get(USER, link)
+        assert str(fake.requests[0].url).replace("%24", "$").replace("%27", "'").startswith(link.split("?")[0])
+    else:
+        with pytest.raises(GraphError):
+            await client.get(USER, link)
+        assert fake.requests == []

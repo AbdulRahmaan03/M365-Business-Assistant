@@ -1,0 +1,135 @@
+{
+  "card": {
+    "type": "AdaptiveCard",
+    "version": "1.5",
+    "rtl": "${rtl}",
+    "body": "${body}",
+    "actions": "${actions}"
+  },
+  "title": {
+    "type": "RichTextBlock",
+    "inlines": [
+      {
+        "type": "TextRun",
+        "text": "${text}",
+        "weight": "Bolder",
+        "size": "Medium"
+      }
+    ]
+  },
+  "subtitle": {
+    "type": "RichTextBlock",
+    "spacing": "None",
+    "inlines": [
+      {
+        "type": "TextRun",
+        "text": "${text}",
+        "isSubtle": true
+      }
+    ]
+  },
+  "note": {
+    "type": "RichTextBlock",
+    "inlines": [
+      {
+        "type": "TextRun",
+        "text": "${text}",
+        "isSubtle": true,
+        "italic": true,
+        "size": "Small"
+      }
+    ]
+  },
+  "heading": {
+    "type": "RichTextBlock",
+    "spacing": "Medium",
+    "separator": true,
+    "inlines": [
+      {
+        "type": "TextRun",
+        "text": "${text}",
+        "weight": "Bolder"
+      }
+    ]
+  },
+  "empty": {
+    "type": "RichTextBlock",
+    "inlines": [
+      {
+        "type": "TextRun",
+        "text": "${text}",
+        "isSubtle": true
+      }
+    ]
+  },
+  "item": {
+    "type": "Container",
+    "spacing": "Small",
+    "items": [
+      {
+        "type": "RichTextBlock",
+        "inlines": [
+          {
+            "type": "TextRun",
+            "text": "${lead} ",
+            "weight": "Bolder"
+          },
+          {
+            "type": "TextRun",
+            "text": "${text}",
+            "color": "${color}"
+          }
+        ]
+      },
+      {
+        "type": "RichTextBlock",
+        "spacing": "None",
+        "inlines": [
+          {
+            "type": "TextRun",
+            "text": "${details}",
+            "isSubtle": true,
+            "size": "Small"
+          }
+        ]
+      }
+    ]
+  },
+  "link": {
+    "type": "Action.OpenUrl",
+    "url": "${url}"
+  },
+  "choices": {
+    "type": "ActionSet",
+    "actions": "${actions}"
+  },
+  "choice": {
+    "type": "Action.Execute",
+    "title": "${number}.",
+    "verb": "find.choose",
+    "data": {
+      "choice": "${choice}",
+      "language": "${language}"
+    }
+  },
+  "feedback_up": {
+    "type": "Action.Execute",
+    "title": "👍",
+    "verb": "feedback",
+    "data": {
+      "target": "${target}",
+      "rating": 1,
+      "language": "${language}"
+    }
+  },
+  "feedback_down": {
+    "type": "Action.Execute",
+    "title": "👎",
+    "verb": "feedback",
+    "data": {
+      "target": "${target}",
+      "rating": -1,
+      "language": "${language}"
+    }
+  }
+}

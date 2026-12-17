@@ -17,6 +17,8 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Literal
 
+from ..text import looks_like, visible
+
 type Prefer = Literal["past", "future"]
 
 MAX_PHRASE = 80
@@ -42,6 +44,29 @@ WEEKDAYS = {
     "الاثنين": 0, "الاتنين": 0, "اثنين": 0, "الثلاثاء": 1, "ثلاثاء": 1, "الاربعاء": 2, "اربعاء": 2, "الخميس": 3,
     "خميس": 3, "الجمعه": 4, "جمعه": 4, "السبت": 5, "سبت": 5, "الاحد": 6, "احد": 6,
 }  # fmt: skip
+# Days of the week in running text, such as an email or a briefing line. Only unambiguous forms count there: a bare
+# «احد» means "one", «اثنين» "two", and «خميس» is also a name. A bare «جمعه» counts only after «يوم» ("day"), because
+# «جمعة» (Juma) is a common name in the Gulf; with the article, «الجمعه» is always Friday.
+TEXT_WEEKDAYS = {
+    "monday": 0, "tuesday": 1, "wednesday": 2, "thursday": 3, "friday": 4, "saturday": 5, "sunday": 6,
+    "الاثنين": 0, "الاتنين": 0, "الثلاثاء": 1, "ثلاثاء": 1, "الاربعاء": 2, "اربعاء": 2, "الخميس": 3, "الجمعه": 4,
+    "السبت": 5, "سبت": 5, "الاحد": 6,
+}  # fmt: skip
+SHORT_WEEKDAYS = {
+    "mon": 0,
+    "tue": 1,
+    "tues": 1,
+    "wed": 2,
+    "thu": 3,
+    "thur": 3,
+    "thurs": 3,
+    "fri": 4,
+    "sat": 5,
+    "sun": 6,
+}
+_PREFIXES = "وفبكل"  # Arabic's one-letter prefixes: and, so, with, like, for
+_TOKEN = re.compile(r"\w+")  # words, so "Mon-Fri" and "Sat/Sun" are two each
+
 MONTHS = {
     "january": 1, "jan": 1, "february": 2, "feb": 2, "march": 3, "mar": 3, "april": 4, "apr": 4, "may": 5,
     "june": 6, "jun": 6, "july": 7, "jul": 7, "august": 8, "aug": 8, "september": 9, "sep": 9, "sept": 9,
@@ -101,6 +126,47 @@ def normalise(phrase: str) -> str:
     text = text.replace("أ", "ا").replace("إ", "ا").replace("آ", "ا").replace("ى", "ي").replace("ة", "ه")
     text = _ORDINAL.sub(r"\1", _PUNCTUATION.sub(" ", text))
     return " ".join(text.split())
+
+
+def days_named(text: str, *, source: bool = False) -> set[int]:
+    """Days of the week named in running text (0 is Monday), in English or Arabic: as a reader sees them (look-alike
+    letters read as Latin), as words even when joined ("Mon-Fri", "Sat/Sun"), in the plural ("on Saturdays"), and
+    with Arabic's one-letter prefixes («وبالخميس», «للأحد»).
+
+    A `source` is an email, read generously so that a line isn't dropped for a day its email does name: short forms
+    ("Wed") count, as in a received date, and «الاثنين» is always Monday. In a line, «الاثنين» after a word ending
+    in «ين» (a dual, as in «العرضين الاثنين») or after «كلا» means "both", so it doesn't count."""
+    found: set[int] = set()
+    words = _TOKEN.findall(normalise(looks_like(visible(text))))
+    for index, word in enumerate(words):
+        forms = _without_prefixes(word)
+        if word.endswith("days"):
+            forms.append(word[:-1])  # "on Saturdays"
+        day = next((TEXT_WEEKDAYS[f] for f in forms if f in TEXT_WEEKDAYS), None)
+        if day is None and source:
+            day = SHORT_WEEKDAYS.get(word)
+        before = words[index - 1] if index else ""
+        if day is None and "جمعه" in forms and "يوم" in _without_prefixes(before):
+            day = 4  # «يوم جمعة», a Friday
+        if day == 0 and not source and not word.isascii() and (before.endswith("ين") or before == "كلا"):
+            day = None  # "both", not Monday
+        if day is not None:
+            found.add(day)
+    return found
+
+
+def days_not_in(line: str, *sources: str) -> set[int]:
+    """Days of the week a line names that none of its sources does: "Friday" for a Saturday collection."""
+    allowed: set[int] = set().union(*(days_named(text, source=True) for text in sources))
+    return days_named(line) - allowed
+
+
+def _without_prefixes(word: str) -> list[str]:
+    """A normalised Arabic word as written and with up to two one-letter prefixes taken off, "لل" read as "ال"."""
+    forms = [word]
+    while len(forms) < 3 and forms[-1][:1] in _PREFIXES and len(forms[-1]) >= 4:
+        forms.append(forms[-1][1:])
+    return forms + ["ال" + form[2:] for form in forms if form.startswith("لل")]
 
 
 def means_latest(phrase: str | None) -> bool:

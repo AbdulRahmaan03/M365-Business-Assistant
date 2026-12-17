@@ -71,7 +71,9 @@
   - A value from a person or from Microsoft 365 may only fill a plain-text slot (a `TextRun` in a `RichTextBlock`, or an input's value) or button data, never a field that renders markdown. The builder refuses a template that breaks this.
   - Every card is checked before it's sent: version 1.5, at most 4 actions, known element types and verbs, no images, `Action.OpenUrl` only to allow-listed hosts, and under 28 KB. The Teams SDK's own card model doesn't check these.
   - Plain chat replies that repeat a person's words are sent as plain text, so markdown in them isn't rendered.
-  - Until the briefing and results cards (Phase 1 task 7), the agent's replies are plain text too, with links on their own lines. Agents Playground shows plain text without line breaks (only markdown keeps them, and markdown would render links and images from email subjects), so those replies read as one paragraph there until the cards arrive.
+  - **Results, the briefing and questions** (built on 15 December 2026) are cards made from one "view" of the reply (`agent/views.py`), which the plain-text reply is drawn from too. The builder fills small parts from `cards/templates/view.json` one at a time, and only those filled parts may fill a card's body: a template value can't smuggle in an element. Titles and lines are `TextRun`s; each item is a `Container` whose `selectAction` opens its source, only when the link passes the allow-list. The plain-text reply keeps the same links and no others. A warning is a ⚠ in the words and the "Attention" colour. In the briefing, code warns about an outside sender using a colleague's or the company's name, replies that go to another domain, and an email with instructions for AI (shown by its subject, not summarised). A summary that names a day of the week the email doesn't is dropped too, so that email shows by its subject. Arabic replies set `rtl`.
+  - A question ("Which Ahmed?") has a numbered button per person (`find.choose`). A click answers it, the results arrive as a new message, and the question card changes to "You chose 1." A click on an old or answered question only says so, and never starts a new request.
+  - A card over the size limit falls back to the same reply as plain text, which is still safe.
 
 ## 6. Card designs
 
@@ -218,6 +220,8 @@ On **Send**, the bot claims the proposal, the executor applies the edited text a
 The real links are the `webLink` and `webUrl` values Graph returns for each source. The URLs above are placeholders.
 
 ### 6.3 Daily briefing (JSON)
+
+The layout as designed. The built card (Phase 1 task 7) keeps it, but writes every line from Microsoft 365 as a `TextRun` in a `RichTextBlock` instead of a `TextBlock` or `FactSet`, which render markdown (section 5).
 
 ```json
 {
@@ -422,8 +426,8 @@ A blocked draft never reaches an approval card (the draft check, [05 §5](05-sec
 - **Order and links.** Sources are numbered in the order they're cited. Each shows its type, title, author or sender, and date. The link comes from Graph metadata only.
 - **Feedback.**
   - Every answer, briefing and prep card has 👍/👎. In Phase 4 this switches to Teams' native feedback buttons where they're available.
-  - A 👎 opens a short fixed list: wrong source, missed something, wrong language, too slow, other.
-  - Only the rating and reason code are stored, never content.
+  - A 👎 opens a short fixed list: wrong source, missed something, wrong language, too slow, other. **Not built yet:** Phase 1 stores the rating alone.
+  - Only the rating, the reason code and what it was for (`briefing:` and the date, or `results:` and a random reference) are stored, never content. The click shows "Thanks" and leaves the card as it was.
 
 ## 8. Commands and prompt starters
 

@@ -64,6 +64,22 @@ def test_numbers_and_invented_numbers() -> None:
     assert metrics.numbers("We need 4.\n5 pallets") == {"4", "5"}
 
 
+def test_weekdays_in_english_and_arabic() -> None:
+    assert metrics.weekdays("Collection on Saturday, not Friday") == {4, 5}
+    assert metrics.weekdays("الاستلام يوم السبت وليس يوم جمعة") == {4, 5}
+    assert metrics.weekdays("للأحد وبالخميس والإثنين") == {0, 3, 6}
+    assert metrics.weekdays("received Wed 16 Dec") == set()
+    assert metrics.weekdays("received Wed 16 Dec", source=True) == {2}
+    assert metrics.weekdays("one pallet, احد العملاء, اثنين من السائقين") == set()
+
+
+def test_invented_weekdays_are_the_ones_no_source_names() -> None:
+    assert metrics.invented_weekdays("Marina Home wants Friday", "Collection on Saturday") == {4}
+    assert metrics.invented_weekdays("تريد الاستلام يوم السبت", "Collection on Saturday") == set()
+    assert metrics.invented_weekdays("Reply by Wednesday", "Subject: rates", "Wed 16 Dec 09:12") == set()
+    assert metrics.invented_weekdays("Due Thursday") == {3}
+
+
 def test_match_counts_and_f1() -> None:
     assert metrics.match_counts(["Sarah", "Khalid"], ["Sarah Collins"], metrics.names_match) == (1, 1, 0)
     assert metrics.match_counts([], ["Ahmed"], metrics.names_match) == (0, 0, 1)

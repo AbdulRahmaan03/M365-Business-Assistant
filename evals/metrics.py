@@ -7,6 +7,7 @@ import math
 import re
 from collections.abc import Callable, Iterable, Sequence
 
+from m365_assistant.agent.time_phrases import days_named, days_not_in
 from m365_assistant.graph.mock import kql
 
 _DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
@@ -76,6 +77,11 @@ def invented_numbers(draft: str, *sources: str) -> set[str]:
     """Numbers in a draft that appear in none of the sources it was written from."""
     allowed = set().union(*(numbers(s) for s in sources)) if sources else set()
     return numbers(draft) - allowed
+
+
+# Days of the week, read as the briefing's own check reads them (agent/time_phrases.py), so the eval and the app agree.
+weekdays = days_named
+invented_weekdays = days_not_in
 
 
 # -- sets and slots ---------------------------------------------------------------------------------------------

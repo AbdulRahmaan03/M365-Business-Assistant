@@ -53,16 +53,18 @@ PowerShell, from the repository folder, with the virtual environment active (`.\
 
 | Task | Command |
 |---|---|
-| Set up | `py -3.12 -m venv .venv`, then `pip install --require-hashes -r requirements-dev.lock` and `pip install --no-deps -e .` |
+| Set up | `py -3.12 -m venv .venv`, then `pip install --require-hashes -r requirements-dev.lock` and `pip install --no-deps -e .`. Then `python -m synthetic.generate`: DemoCo, the synthetic company, isn't in git. The demo bot and the evals read it; the tests build their own |
 | Create `.env` | `python scripts/new_env.py` (random database passwords; it never overwrites an existing `.env`) |
 | Database | `docker compose up -d db`, then `python -m m365_assistant.db migrate` |
 | Run the bot | `python -m m365_assistant` (listens on `127.0.0.1:3978`). With `DATA_MODE=real` it also serves the sign-in pages on `http://localhost:8000` and asks unknown users to sign in. Real mode refuses to start while a cloud AI key is set, in `.env` or in the Windows environment |
 | Agents Playground | Install once: `npm install --prefix runtime/playground @microsoft/m365agentsplayground@0.2.31 --save-exact --ignore-scripts`. Run: `node runtime/playground/node_modules/@microsoft/m365agentsplayground/cli.js -e http://127.0.0.1:3978/api/messages -c msteams --host 127.0.0.1 --disable-telemetry`, then open `http://127.0.0.1:56150` |
-| Tests | `python -m pytest` (unit, contract and security tests). `-m integration` needs the database; `-m ollama` needs Ollama |
+| Real-tenant checks | `python scripts/tenant_checks.py`, with `DATA_MODE=real` and the pilot account signed in. It prints only results, status codes, counts and link hosts. `--create-test-meeting` adds G25, a write: run it only when the user agrees |
+| Tests | `python -m pytest` (unit, contract and security tests). `-m integration` needs the database; `-m ollama` needs Ollama and the database, and takes a few minutes on a CPU |
 | Lint | `python -m ruff check .` and `python -m ruff format --check .` |
 | Vulnerability scan | `pip-audit -r requirements-dev.lock --require-hashes --disable-pip` |
+| Red-team session | `python scripts/red_team.py > runtime/red-team.txt`: attacks planted in DemoCo against the local model, with `DATA_MODE=synthetic` (05 §16). It stays on this PC and takes 5–10 minutes. Record verdicts in `evals/reports/red-team-<yyyy-mm>.md` |
 | Regenerate DemoCo | `python -m synthetic.generate`, then `python -m evals build` (the retrieval questions follow DemoCo's facts) |
-| Evals | `python -m evals check`, then `python -m evals run planner` (or `retrieval`, `drafting`). Options: `--model`, `--embed-model`, `--no-dense`, `--limit N`, `--judge`, `--label`. Reports go to `evals/reports/` |
+| Evals | `python -m evals check`, then `python -m evals run planner` (or `retrieval`, `drafting`, `briefing`). Options: `--model`, `--embed-model`, `--no-dense`, `--limit N`, `--judge`, `--label`. Reports go to `evals/reports/` |
 | Upload eval datasets | `python -m evals upload planner` (needs `LANGSMITH_API_KEY`; synthetic data only) |
 
 ## Definition of done

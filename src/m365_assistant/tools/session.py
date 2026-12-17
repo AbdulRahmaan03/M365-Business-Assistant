@@ -17,10 +17,13 @@ from typing import Any
 
 from ..graph import GraphApi, UserContext
 from ..graph.people import MailboxSettings, Profile, get_mailbox_settings, get_profile
+from ..security.injection import detect
 from ..security.spotlight import new_boundary, spotlight
+from ..text import visible
 from ..times import TimeStyle, uses_24_hour_clock, zone_for
 
 PREFIXES = {"email": "E", "meeting": "M", "person": "P"}
+WARNING = "has instructions for AI"  # a block header's warning, in the words of the briefing skill's rule 4
 MAX_SOURCES = 200  # references kept per conversation; the oldest go first
 _URL = re.compile(r"(?i)\b(?:https?://|www\.)\S+")
 _REF = re.compile(r"[A-Z]\d{1,4}")
@@ -118,13 +121,17 @@ class ToolSession:
     # -- spotlighting ----------------------------------------------------------------------------------------------
 
     def block(self, text: str, *, source: str, ref: str, **attributes: str) -> str:
-        """Untrusted content, wrapped. Links in it become [link]: URLs never go into prompts (03 §5)."""
+        """Untrusted content, wrapped. Links in it become [link]: URLs never go into prompts (03 §5). When the
+        injection detector finds instructions for an AI in it, its header says so (05 §5 layer 4)."""
+        if detect(text):
+            attributes = {**attributes, "warning": WARNING}
         return spotlight(clean(text), source=source, ref=ref, boundary=self.boundary, **attributes)
 
 
 def clean(text: str) -> str:
-    """Content as the model should see it: links replaced, and runs of blank lines squeezed."""
-    text = _URL.sub("[link]", text)
+    """Content as the model and the user should see it: hidden characters removed (05 §5), links replaced, and
+    runs of blank lines squeezed."""
+    text = _URL.sub("[link]", visible(text))
     return re.sub(r"\n{3,}", "\n\n", text).strip()
 
 

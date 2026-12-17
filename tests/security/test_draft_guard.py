@@ -61,6 +61,11 @@ def test_invisible_characters_are_removed_and_arabic_is_kept() -> None:
     assert not result.blocked
 
 
+def test_bidirectional_isolates_and_marks_are_removed_too() -> None:
+    body = "Confirmed for \u2067Thursday\u2069, AED\u061c 4,200\u00ad."
+    assert check_draft(body, request="confirm Thursday").body == "Confirmed for Thursday, AED 4,200."
+
+
 def test_arabic_punctuation_after_a_given_link_still_matches() -> None:
     result = check_draft("استخدم الرابط https://forms.example/po، شكرا", request="أرسل لها https://forms.example/po")
     assert not result.blocked

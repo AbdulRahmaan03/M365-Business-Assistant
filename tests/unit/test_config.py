@@ -241,3 +241,20 @@ def test_load_settings_accepts_a_complete_env_file(tmp_path: Path) -> None:
 )
 def test_other_rules(overrides: dict[str, object], expected: str) -> None:
     assert expected in problems(**{**BASE, **overrides})
+
+
+def test_tracing_environment_passes_the_checked_flags(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The LangSmith SDK reads only the process environment, so the app passes it what it checked (05 I2)."""
+    for name in ("LANGSMITH_TRACING_V2", "LANGCHAIN_TRACING_V2", "LANGCHAIN_TRACING"):
+        monkeypatch.delenv(name, raising=False)
+    assert make(**BASE).tracing_environment() == {"LANGSMITH_TRACING": "false"}
+    hidden = make(**BASE, langsmith_tracing=True, langsmith_hide_inputs=True, langsmith_hide_outputs=True,
+                  langsmith_hide_metadata=True, langsmith_project="pilot")  # fmt: skip
+    assert hidden.tracing_environment() == {
+        "LANGSMITH_TRACING": "true",
+        "LANGSMITH_HIDE_INPUTS": "true",
+        "LANGSMITH_HIDE_OUTPUTS": "true",
+        "LANGSMITH_HIDE_METADATA": "true",
+        "LANGSMITH_PROJECT": "pilot",
+    }
+    assert make(**BASE, langsmith_tracing=True).tracing_environment()["LANGSMITH_HIDE_INPUTS"] == "false"

@@ -125,7 +125,7 @@ This table is the source for [docs/it-request.md](../it-request.md). The "admin 
 | 4 | `OnlineMeetings.Read` | No | Find a meeting from its calendar join link | Part B |
 | 4 | `OnlineMeetingTranscript.Read.All` | **Yes** | Read transcripts of the user's meetings | Part B |
 | 4 | `Team.ReadBasic.All`, `Channel.ReadBasic.All` | No | List the user's teams and channels | Part B |
-| 4 | `ChannelMessage.Read.All` | **Yes** | Read channel conversations | Part B |
+| 4 | `ChannelMessage.Read.All` | **Yes** | Read channel conversations; also needed for chat search (G37), checked 15 Dec 2026 | Part B |
 | 4 | `ChannelMessage.Send` | No | Post a channel reply, after approval | Part B |
 | Later | `Files.ReadWrite.All` | No | Only if file sharing is added | Part C |
 | Later | `Chat.Create` | Not verified | Only if starting new chats is added | Part C |
@@ -153,9 +153,9 @@ Every Graph call in the code must have a row here (rule 2 in [AGENTS.md](../../A
 | # | Capability | Request (v1.0) | Permission (least · ours) | Phase | Status | Docs |
 |---|---|---|---|---|---|---|
 | G6 | Search mail (KQL, newest first; `enableTopResults` puts the top 3 by relevance first) | `POST /search/query` with `message` alone, `size` ≤ 25 | Mail.Read · Mail.Read | 1 | GA | [search-concept-messages](https://learn.microsoft.com/en-us/graph/search-concept-messages) |
-| G7 | Read a message as plain text | `GET /me/messages/{id}` with `Prefer: outlook.body-content-type="text"` | Mail.Read · Mail.ReadWrite | 1 | GA | [message-get](https://learn.microsoft.com/en-us/graph/api/message-get) |
-| G8 | Read a thread | `GET /me/messages?$filter=conversationId eq '{id}'` | Mail.Read · Mail.ReadWrite | 2 | GA · Not verified: filter and sort combination | [user-list-messages](https://learn.microsoft.com/en-us/graph/api/user-list-messages) |
-| G9 | Attachment names (for citations, not content) | `GET /me/messages/{id}/attachments?$select=name,contentType,size` | Mail.Read · Mail.ReadWrite | 2 | GA · Not verified: permission table | [message-list-attachments](https://learn.microsoft.com/en-us/graph/api/message-list-attachments) |
+| G7 | Read a message as plain text, or only where replies go (`$select=id,replyTo`, through G51: the briefing's Reply-To warning for its five emails, kept out of G10's `$select` so that query stays as checked) | `GET /me/messages/{id}` with `Prefer: outlook.body-content-type="text"` | Mail.Read · Mail.ReadWrite | 1 | GA | [message-get](https://learn.microsoft.com/en-us/graph/api/message-get) |
+| G8 | Read a thread | `GET /me/messages?$filter=conversationId eq '{id}'` | Mail.Read · Mail.ReadWrite | 2 | GA · Checked 15 Dec 2026: the filter works, but not with `$orderby` (`InefficientFilter`), so code sorts | [user-list-messages](https://learn.microsoft.com/en-us/graph/api/user-list-messages) |
+| G9 | Attachment names (for citations, not content) | `GET /me/messages/{id}/attachments?$select=name,contentType,size` | Mail.Read · Mail.ReadWrite | 2 | GA · Checked 15 Dec 2026: works with Part A | [message-list-attachments](https://learn.microsoft.com/en-us/graph/api/message-list-attachments) |
 | G10 | New inbox mail, for triage | `GET /me/mailFolders/inbox/messages/delta` | Mail.ReadBasic · Mail.ReadWrite | 1 | GA | [message-delta](https://learn.microsoft.com/en-us/graph/api/message-delta) |
 | G11 | New sent mail, for follow-ups | `GET /me/mailFolders/sentitems/messages/delta` | Mail.ReadBasic · Mail.ReadWrite | 3 | GA | [message-delta](https://learn.microsoft.com/en-us/graph/api/message-delta) |
 | G12 | Reply draft | `POST /me/messages/{id}/createReply` | Mail.ReadWrite · Mail.ReadWrite | 3 | GA | [message-createreply](https://learn.microsoft.com/en-us/graph/api/message-createreply) |
@@ -175,10 +175,10 @@ Every Graph call in the code must have a row here (rule 2 in [AGENTS.md](../../A
 | G19 | Calendar changes, for precompute | `GET /me/calendarView/delta?startDateTime=…&endDateTime=…` | Calendars.Read · Calendars.ReadWrite | 1 | GA | [event-delta](https://learn.microsoft.com/en-us/graph/api/event-delta) |
 | G20 | Meeting detail (attendees, body, join link) | `GET /me/events/{id}` | Calendars.Read · Calendars.ReadWrite | 1 | GA | [event-get](https://learn.microsoft.com/en-us/graph/api/event-get) |
 | G21 | Search meetings | `POST /search/query` with `event` alone, `size` ≤ 25 | Calendars.Read · Calendars.Read | 2 | GA | [search API overview](https://learn.microsoft.com/en-us/graph/api/resources/search-api-overview) |
-| G22 | Occurrences of a series | `GET /me/events/{id}/instances?startDateTime=…&endDateTime=…` | Calendars.Read · Calendars.ReadWrite | 3 | GA · Not verified: permission table | [event-list-instances](https://learn.microsoft.com/en-us/graph/api/event-list-instances) |
+| G22 | Occurrences of a series | `GET /me/events/{id}/instances?startDateTime=…&endDateTime=…` | Calendars.Read · Calendars.ReadWrite | 3 | GA · Checked 15 Dec 2026: works with Part A | [event-list-instances](https://learn.microsoft.com/en-us/graph/api/event-list-instances) |
 | G23 | Attendees' free/busy | `POST /me/calendar/getSchedule` | Calendars.ReadBasic · Calendars.ReadWrite | 3 | GA | [calendar-getschedule](https://learn.microsoft.com/en-us/graph/api/calendar-getschedule) |
 | G24 | Suggest meeting times | `POST /me/findMeetingTimes` | Calendars.Read.Shared · Calendars.Read.Shared | 3 | GA (delegated only) | [user-findmeetingtimes](https://learn.microsoft.com/en-us/graph/api/user-findmeetingtimes) |
-| G25 | **Create** a meeting with a Teams link (after approval; invitations go out immediately) | `POST /me/events` with `isOnlineMeeting`, `onlineMeetingProvider: teamsForBusiness`, `transactionId` | Calendars.ReadWrite · Calendars.ReadWrite | 3 | GA · Not verified: online-meeting request fields | [user-post-events](https://learn.microsoft.com/en-us/graph/api/user-post-events) |
+| G25 | **Create** a meeting with a Teams link (after approval; invitations go out immediately) | `POST /me/events` with `isOnlineMeeting`, `onlineMeetingProvider: teamsForBusiness`, `transactionId` | Calendars.ReadWrite · Calendars.ReadWrite | 3 | GA · Checked 15 Dec 2026: these fields give a Teams join link | [user-post-events](https://learn.microsoft.com/en-us/graph/api/user-post-events) |
 | G26 | **Update or reschedule** (after approval) | `PATCH /me/events/{id}` | Calendars.ReadWrite · Calendars.ReadWrite | 3 | GA | [event-update](https://learn.microsoft.com/en-us/graph/api/event-update) |
 | G27 | **Cancel** a meeting the user organises (after approval) | `POST /me/events/{id}/cancel` | Calendars.ReadWrite · Calendars.ReadWrite | 3 | GA | [event-cancel](https://learn.microsoft.com/en-us/graph/api/event-cancel) |
 | G28 | **Accept** an invitation (after approval) | `POST /me/events/{id}/accept` | Calendars.ReadWrite · Calendars.ReadWrite | 3 | GA | [event-accept](https://learn.microsoft.com/en-us/graph/api/event-accept) |
@@ -191,9 +191,9 @@ Every Graph call in the code must have a row here (rule 2 in [AGENTS.md](../../A
 | # | Capability | Request (v1.0) | Permission (least · ours) | Phase | Status | Docs |
 |---|---|---|---|---|---|---|
 | G31 | Search OneDrive, SharePoint and Teams files | `POST /search/query` with `driveItem` and `listItem` (these can be combined; we use `size` ≤ 50) | Files.Read.All or Sites.Read.All · both | 2 | GA | [search-concept-files](https://learn.microsoft.com/en-us/graph/search-concept-files) |
-| G32 | File metadata (name, link, modified, eTag) | `GET /drives/{drive-id}/items/{item-id}` | Files.Read · Files.Read.All | 2 | GA · Not verified: permission table | [driveitem-get](https://learn.microsoft.com/en-us/graph/api/driveitem-get) |
+| G32 | File metadata (name, link, modified, eTag) | `GET /drives/{drive-id}/items/{item-id}` | Files.Read · Files.Read.All | 2 | GA · Checked 15 Dec 2026: works with Part A | [driveitem-get](https://learn.microsoft.com/en-us/graph/api/driveitem-get) |
 | G33 | Download file content (returns `302` to a pre-authenticated URL: never log it, and fetch it without the `Authorization` header) | `GET /drives/{drive-id}/items/{item-id}/content` | Files.Read · Files.Read.All | 2 | GA | [driveitem-get-content](https://learn.microsoft.com/en-us/graph/api/driveitem-get-content) |
-| G34 | Convert an older format to PDF (source file ≤ 2 MB) | `GET /drives/{drive-id}/items/{item-id}/content?format=pdf` | Files.Read · Files.Read.All | 2 (optional) | GA | [driveitem-get-content-format](https://learn.microsoft.com/en-us/graph/api/driveitem-get-content-format) |
+| G34 | Convert an older format to PDF (source file ≤ 2 MB) | `GET /drives/{drive-id}/items/{item-id}/content?format=pdf` | Files.Read · Files.Read.All | 2 (optional) | GA · Checked 15 Dec 2026: redirects to a Microsoft media host (`*.svc.ms`), not SharePoint | [driveitem-get-content-format](https://learn.microsoft.com/en-us/graph/api/driveitem-get-content-format) |
 | – | *Not used:* recent files | `GET /me/drive/recent` | Files.Read | – | **Deprecated**: stopped returning data after November 2026 | [drive-recent](https://learn.microsoft.com/en-us/graph/api/drive-recent) |
 | – | *Not used:* shared with me | `GET /me/drive/sharedWithMe` | Files.Read.All | – | **Deprecated**: same timeline | [drive-sharedwithme](https://learn.microsoft.com/en-us/graph/api/drive-sharedwithme) |
 | – | *Not used:* insights (used, shared) | `GET /me/insights/used` | – | – | **Deprecated**: stopped returning data after November 2026 | [insights-list-used](https://learn.microsoft.com/en-us/graph/api/insights-list-used) |
@@ -205,7 +205,7 @@ Every Graph call in the code must have a row here (rule 2 in [AGENTS.md](../../A
 |---|---|---|---|---|---|---|
 | G35 | List my chats, with members and the last message preview | `GET /me/chats?$expand=members,lastMessagePreview&$top=50` (at most 25 members are returned per chat) | Chat.ReadBasic · Chat.Read | 2 | GA | [chat-list](https://learn.microsoft.com/en-us/graph/api/chat-list) |
 | G36 | Read chat messages since a time | `GET /chats/{chat-id}/messages?$orderby=lastModifiedDateTime desc&$filter=lastModifiedDateTime gt {t}&$top=50` | Chat.Read · Chat.Read | 2 | GA | [chat-list-messages](https://learn.microsoft.com/en-us/graph/api/chat-list-messages) |
-| G37 | Search chat messages (only the user's own conversations; no sorting) | `POST /search/query` with `chatMessage` alone | Chat.Read · Chat.Read | 2 | GA · Not verified: permission name on the concept page | [search-concept-chat-messages](https://learn.microsoft.com/en-us/graph/search-concept-chat-messages) |
+| G37 | Search chat messages (only the user's own conversations; no sorting) | `POST /search/query` with `chatMessage` alone | Chat.Read + ChannelMessage.Read.All · the same | 2 | GA · Checked 15 Dec 2026: `Chat.Read` alone gets 403; it also needs `ChannelMessage.Read.All` (admin consent, Part B) | [search-concept-chat-messages](https://learn.microsoft.com/en-us/graph/search-concept-chat-messages) |
 | G38 | **Send** a message in an existing chat (after approval). It can't create a new chat | `POST /chats/{chat-id}/messages` | ChatMessage.Send · ChatMessage.Send | 3 | GA · Not verified: replying to or quoting a specific message | [chat-post-messages](https://learn.microsoft.com/en-us/graph/api/chat-post-messages) |
 | – | *Not available (delegated):* all messages across chats | `GET /users/{id}/chats/getAllMessages` | Application only | – | GA | [chats-getallmessages](https://learn.microsoft.com/en-us/graph/api/chats-getallmessages) |
 | – | *Not used in the pilot:* start a new chat | `POST /chats` | Chat.Create (not requested) | Later | GA · Not verified: permission table | [chat-post](https://learn.microsoft.com/en-us/graph/api/chat-post) |
@@ -216,7 +216,7 @@ Every Graph call in the code must have a row here (rule 2 in [AGENTS.md](../../A
 |---|---|---|---|---|---|---|
 | G39 | List To Do lists | `GET /me/todo/lists` | Tasks.Read · Tasks.ReadWrite | 3 | GA | [To Do overview](https://learn.microsoft.com/en-us/graph/todo-concept-overview) |
 | G40 | **Create** a To Do task (after approval) | `POST /me/todo/lists/{list-id}/tasks` | Tasks.ReadWrite · Tasks.ReadWrite | 3 | GA | [todotasklist-post-tasks](https://learn.microsoft.com/en-us/graph/api/todotasklist-post-tasks) |
-| G41 | List the user's Planner plans | `GET /me/planner/plans` | Not verified · Tasks.ReadWrite | 3 | GA · Not verified: permission table | [Planner overview](https://learn.microsoft.com/en-us/graph/api/resources/planner-overview) |
+| G41 | List the user's Planner plans | `GET /me/planner/plans` | Tasks.ReadWrite (checked) · Tasks.ReadWrite | 3 | GA · Checked 15 Dec 2026: works with `Tasks.ReadWrite` | [Planner overview](https://learn.microsoft.com/en-us/graph/api/resources/planner-overview) |
 | G42 | **Create** a Planner task in a basic plan (after approval). Premium plans aren't available through Graph | `POST /planner/tasks` | Tasks.ReadWrite · Tasks.ReadWrite | 3 | GA | [planner-post-tasks](https://learn.microsoft.com/en-us/graph/api/planner-post-tasks) |
 
 ### 6.7 Meetings and transcripts (Part B, Phase 4)
@@ -321,7 +321,8 @@ Every Graph call in the code must have a row here (rule 2 in [AGENTS.md](../../A
 - It can return `@removed` entries for read/unread changes.
 - `calendarView/delta` returns `@removed` for changes outside the range, so we filter them.
 - Query parameters go on the first call only, because they're encoded in the token.
-- If a delta link is rejected or expires, we start a fresh sync for that resource. **Not verified:** the exact error code for each resource. Check in Phase 1.
+- If a delta link is rejected or expires, we start a fresh sync for that resource. Checked on 15 December 2026: a link Graph doesn't know gets `400 BadRequest` for mail and calendar, so the job treats any `400` or `410` from Graph as "start again" ([section 11](#11-real-tenant-checks-phase-1-day-1)).
+- Graph writes the inbox delta link with a key segment, `mailFolders('inbox')`. The client matches it to G10 as `mailFolders/inbox`. The mock writes its links the same way, so the contract tests cover it.
 
 ## 10. Gotchas and deprecations (design checklist)
 
@@ -349,13 +350,18 @@ Every Graph call in the code must have a row here (rule 2 in [AGENTS.md](../../A
 
 These are the **Not verified** items above, turned into a short test script run with the pilot account as soon as Part A is granted:
 
-- [ ] `conversationId` filter works on `/me/messages`, and the sort order of the result (G8).
-- [ ] Attachment listing, event instances, file metadata, joined teams and channel lists work with our scopes (G9, G22, G32, G46, G47).
-- [ ] The online-meeting fields on `POST /me/events` produce a Teams link (G25), tested in a test meeting with no other attendees.
-- [ ] Chat search works with `Chat.Read` (G37), and no extra approval is needed for delegated chat reads.
-- [ ] `GET /me/planner/plans` works with `Tasks.ReadWrite` (G41).
-- [ ] Error codes for expired delta links (section 9).
-- [ ] People search with a quoted name (`$search="Ahmed"`) returns matches (G3). Microsoft's page doesn't show the quoted form.
-- [ ] A batch of 20 message reads (G51) completes, with any requests Outlook throttles retried.
-- [ ] File content (G33, G34) redirects to an https `*.sharepoint.com` host, as the client requires (Phase 2).
+Run on 15 December 2026 with `python scripts/tenant_checks.py` and the pilot account. The script uses the app's own Graph client, so it can call only the endpoints in section 6, and it prints only results, status codes, counts and link hosts.
+
+- [x] `conversationId` filter works on `/me/messages` (G8). **With `$orderby` Graph refuses it** (`400 InefficientFilter`), so code sorts the thread.
+- [x] Attachment listing, event instances and file metadata work with our scopes (G9, G22, G32). Joined teams and channel lists (G46, G47) wait for Part B, which isn't granted yet.
+- [x] The online-meeting fields on `POST /me/events` produce a Teams link (G25), tested in a test meeting with no other attendees. Run on 15 December 2026 with the user's agreement (`--create-test-meeting`): `201`, with a join link on `teams.microsoft.com`, which is on the allow-list. The pilot can't delete, so the user deletes the test meeting in Outlook.
+- [x] Chat search (G37): **`Chat.Read` alone is refused** (`403`: Graph asks for `Chat.Read` or `Chat.ReadWrite` together with `ChannelMessage.Read.All`). `ChannelMessage.Read.All` needs admin consent and is in Part B. Until then, Phase 2 finds chats by listing them (G35, G36).
+- [x] `GET /me/planner/plans` works with `Tasks.ReadWrite` (G41).
+- [x] Delta links (section 9): Graph writes the inbox delta link as `/me/mailFolders('inbox')/messages/delta`, which the client first refused; it now reads `('inbox')` as `/inbox` when matching routes. A token Graph never issued gets **`400 BadRequest`** for both the inbox (G10) and the calendar (G19), not `410`, so the triage job starts a fresh sync on any `400` or `410` from Graph. A truly expired link wasn't seen yet.
+- [x] People search with a quoted name (`$search="Name"`) returns matches (G3), the same as without quotes.
+- [x] A batch of 20 message reads (G51) completes: 20 of 20 returned `200`.
+- [ ] Reply-To of five messages in one batch (G7 with `$select=id,replyTo`, through G51), for the briefing's Reply-To warning. Added to the script on 17 December 2026 and **not run yet**. If the call fails, the briefing logs the status and comes without that warning.
+- [x] File content (G33) redirects to an https `*.sharepoint.com` host. **Converting to PDF (G34) redirects to `*.svc.ms`**, a Microsoft media host, which the client refuses for now; Phase 2 adds it for G34 only.
+- [x] The links cards open: messages and events link to `outlook.office365.com`, which is on the allow-list ([05 I5](05-security-governance.md#4-threat-model-stride)). No Teams join link was in the 14-day window; the G25 meeting's link is on `teams.microsoft.com`, also on the allow-list.
+- [x] The triage job works end to end: a first sync labelled the inbox, and the stored delta link then returned no changes.
 - [x] Sign-in passes the tenant's Conditional Access from the localhost redirect. Done on 14 December 2026 with the pilot account and MFA: all 15 Part A permissions were granted, and a token was then refreshed silently from the encrypted cache.

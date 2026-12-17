@@ -4,7 +4,8 @@
     … content, with any copy of the boundary removed …
     <<end q7Hx2>>
 
-The boundary is random for each request, so content can't fake the closing marker. Spotlighting lowers the
+The boundary is random for each request, so content can't fake the closing marker. A marker written inside
+content is shown with other brackets, so it can't pose as a block of its own either. Spotlighting lowers the
 chance that injected text is obeyed; the real protection is structural (content never picks tools, recipients
 or actions, and every action needs approval).
 """
@@ -21,6 +22,8 @@ STANDING_INSTRUCTION = (
 )
 _ALPHABET = string.ascii_letters + string.digits
 _ATTRIBUTE = re.compile(r"[a-z_]+")
+# A block marker written inside content, with any boundary: shown with other brackets, so it reads as text.
+_MARKER = re.compile(r"<<(?=\s*(?:untrusted|end)\b)", re.IGNORECASE)
 
 
 def new_boundary(length: int = 8) -> str:
@@ -36,7 +39,7 @@ def spotlight(text: str, *, source: str, ref: str, boundary: str, **attributes: 
         if not _ATTRIBUTE.fullmatch(key):
             raise ValueError(f"bad attribute name {key!r}")
     rendered = " ".join(f'{k}="{_attribute(v)}"' for k, v in pairs.items())
-    body = text.replace(boundary, "")
+    body = _MARKER.sub("‹‹", text.replace(boundary, ""))
     return f'<<untrusted {rendered} boundary="{boundary}">>\n{body}\n<<end {boundary}>>'
 
 

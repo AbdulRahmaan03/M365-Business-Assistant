@@ -74,7 +74,7 @@ gantt
 - Startup refuses unsafe settings, such as `0.0.0.0` or real mode with cloud keys.
 
 ### Acceptance criteria
-- [x] `pytest`, `ruff` and `pip-audit` pass, or exceptions are documented. (One exception: `orjson` via the dev-only `langsmith`, see the [dependency register](02-architecture.md#13-dependency-register).)
+- [x] `pytest`, `ruff` and `pip-audit` pass, or exceptions are documented. (When Phase 0 closed there was one exception, `orjson` via the dev-only `langsmith`. Since 14 December 2026 `meteorjson` replaces it, so there is none: see the [dependency register](02-architecture.md#13-dependency-register).)
 - [x] Tests prove that unsafe configurations refuse to start.
 - [x] The Playground shows the echo reply and the help card. An `Action.Execute` click updates the card.
 - [x] The mock Graph serves every Phase 1–3 endpoint for DemoCo.
@@ -100,17 +100,25 @@ gantt
 ### Technical tasks
 1. `identity/`: MSAL auth code + PKCE, the DPAPI-encrypted cache, link codes, the Playground binding in local mode, sign-out. **Built on 14 December 2026**, with the sign-in pages (`web/`) and the sign-in cards. The pilot account signed in with MFA the same day, and all 15 Part A permissions were granted. Still to show for the acceptance criterion: a different account refused in the live app (covered by unit tests).
 2. `graph/client.py`: concurrency limits, `Retry-After` for reads, no write retries, paging, `$batch`, and redaction of URLs and tokens. **Built on 14 December 2026** and tested against a fake Graph ([04 §8](04-microsoft-365-integration.md#8-throttling-paging-and-batching)). It hasn't called the real Graph yet: the first real call is the G1 check in task 8.
-3. Adapters for G1–G3, G5–G7, G10, G18–G20 and G51. **Built on 14 December 2026** (`graph/people.py`, `mail.py`, `calendar.py`, `paging.py`), with contract tests against the mock and through the real client. Recorded fixtures from the real tenant come with task 8.
+3. Adapters for G1–G3, G5–G7, G10, G18–G20 and G51. **Built on 14 December 2026** (`graph/people.py`, `mail.py`, `calendar.py`, `paging.py`), with contract tests against the mock and through the real client. Task 8 checked the response shapes on the real tenant instead of recording fixtures, so no real data enters the repo. The one difference it found, the inbox delta link written as `mailFolders('inbox')`, is now in the mock's links too, so the contract tests cover it.
 4. The MCP server with the first read tools: `people_resolve`, `mailbox_settings`, `mail_search`, `mail_read`, `calendar_view`. **Built on 14 December 2026:** the five tools (`tools/read.py`) and the MCP server around them (`tools/server.py`, official MCP Python SDK 2.3.0), with tests through the SDK's in-process client for user isolation, references, spotlighting, errors and logs ([02 §10](02-architecture.md#10-mcp-tool-catalogue)).
 5. The LangGraph skeleton: pre-router, planner (`plan-request` skill), the briefing workflow, and mail "find". **Built on 14 December 2026** (`agent/`, the `daily-briefing` skill, the Postgres checkpointer with a strict serializer; how it works is in [03 §3](03-ai-design.md#3-orchestration-langgraph)). The bot runs it in synthetic mode on DemoCo.
    - **Tested:** unit tests for time phrases (English and Arabic), find, the briefing and the graph with fake models; an integration test with mock Graph and Postgres (a "Which Ahmed?" question survives a restart, and the database roles keep their limits); and a live run in Agents Playground with `ministral-3:8b`.
    - **Fixed after the live run:** a search needed every keyword, and the planner adds extra ones ("purchase order" for "PO"), so find now searches again for any of them and says so. "Latest" often lands in the keywords instead of the time phrase, so code reads it from there and from the message. The fake "CEO" email in the briefing now carries a ⚠ with its real address ([05 S4](05-security-governance.md#4-threat-model-stride)).
    - **Not met: find in under 10 s at p90.** The planner call takes 11–22 s with the model loaded, and about 74 s when Ollama has to load it first; the search itself takes milliseconds. One 8B model on this CPU can't meet the target. The options are a smaller planner model (none passed the Phase 0 planner gate), a code-only path for simple "find X from Y" requests, or a relaxed target. **Decision needed.**
    - **Known limits:** an Arabic name ("حمد") doesn't match a directory name written in English ("Hamad Al Ketbi"); aliases arrive with memory in Phase 3. While one model fills both roles, find needs it for the plan, so with Ollama down only "brief me" works ([03 §12](03-ai-design.md#12-failure-handling)).
-   - **Real mode still answers with the echo** until the IT security review. Wiring it needs: sessions for the signed-in user, the Postgres checkpointer in `__main__`, and passing the LangSmith hide flags to the process environment, because the SDK reads only that ([05 I2](05-security-governance.md#4-threat-model-stride)).
-6. Jobs: inbox triage (delta, every 5 minutes), the briefing at 07:00 with catch-up on start, and the nightly retention purge.
-7. Cards: sign-in, help, briefing, results. Progress messages.
-8. The real-tenant checks in [04 §11](04-microsoft-365-integration.md#11-real-tenant-checks-phase-1-day-1). Record the results in 04.
+   - **Real mode wired on 15 December 2026**, after IT's security review: the agent runs on each signed-in user's own Microsoft 365 through their delegated token, with conversations and the store in PostgreSQL. The app passes the checked LangSmith settings to the process environment before it starts, because the SDK reads only that ([05 I2](05-security-governance.md#4-threat-model-stride)).
+6. Jobs: inbox triage (delta, every 5 minutes), the briefing at 07:00 with catch-up on start, and the nightly retention purge. **Built on 15 December 2026** (`jobs/runner.py`, `db/store.py`, `agent/triage.py`), on a small built-in scheduler instead of APScheduler ([02 D14](02-architecture.md#71-decision-log-adr-lite)).
+   - **Triage is rules only** ([03 §11](03-ai-design.md#11-background-jobs-in-detail)). The model step for undecided emails waits for a triage eval set, so its quality can be measured before it labels anything. The briefing uses the same rules.
+   - **The briefing** is prepared from 07:00 on the user's working days, in their mailbox language, and kept with its summaries for the day. "Brief me" shows it at once, with the calendar read again. Without summaries (the model was down) it isn't kept, and the next tick tries again.
+   - **The purge** runs once a day as the maintenance role: expired cache, briefings and triage labels, conversations after 30 days, audit and feedback after a year ([05 §11](05-security-governance.md#11-privacy-and-data-retention)).
+   - **Tested:** unit tests on DemoCo (rules, working days, the store, delta links that expire, one failing job not stopping the others, logs without content); integration tests for the Postgres store, user isolation and the purge; and the triage job on the real tenant (a first sync, then the stored delta link: 12 labels, then 0).
+   - **Known trade-off:** the catch-up briefing on a late start keeps the single CPU model busy for about a minute and a half, and a question sent meanwhile waits ([02 §5.3](02-architecture.md#53-precomputed-daily-briefing)).
+   - The demo keeps its store in memory, so it still needs no database.
+   - **Upgrading:** run `python -m m365_assistant.db migrate` once. A database set up before task 5 lacks LangGraph's conversation tables; the first real-mode start on 15 December 2026 found this when the purge failed.
+7. Cards: sign-in, help, briefing, results. Progress messages. **Built on 15 December 2026.** Results, the briefing and the "Which Ahmed?" question are cards built from one "view" of the reply ([06 §5](06-teams-experience.md#5-adaptive-card-rules)): every M365 or model value is plain text, each item opens its source only through the link allow-list, the question has a button per number, and every answer has 👍/👎 (FR-X2), stored with no content. Checked in Agents Playground on DemoCo.
+8. The real-tenant checks in [04 §11](04-microsoft-365-integration.md#11-real-tenant-checks-phase-1-day-1). Record the results in 04. **Run on 15 December 2026** with `scripts/tenant_checks.py` and the pilot account, G25's test meeting included, with the user's agreement. They found that Graph writes the inbox delta link as `mailFolders('inbox')`, which the client refused; fixed the same day, so triage works on the real tenant. Two findings move Phase 2 plans (see its API dependencies).
+   - **Checked again on 15 December 2026**, in a review of Phases 0 and 1 against this plan. Fixed: a click on a question's button after the sign-in stopped working got a blank card instead of the sign-in card. `/healthz` now shows Ollama, the scheduler and the token cache beside the database ([02 §9](02-architecture.md#9-api-endpoints)), and each start is audited with its modes ([05 §13](05-security-governance.md#13-audit)). Added: the session leak test, tests of how the demo and real agents are put together, and the Ollama integration test (see Testing requirements).
 
 ### API dependencies
 - Part A scopes.
@@ -121,20 +129,21 @@ gantt
 - Tokens only in the DPAPI cache. `tid` and `oid` checks.
 - `DATA_MODE=real` enforced, with LangSmith tracing off or hidden.
 - Leak tests with marker strings. Nothing in logs beyond metadata.
+- The manual red-team session ([05 §16](05-security-governance.md#16-security-testing)), due before real data. **Run on 17 December 2026**, after real data had gone live read-only ([report](../../evals/reports/red-team-2026-12.md)). Nothing was written, leaked or linked. The briefing's model was misled in Arabic, so invisible-character stripping came forward from Phase 2, planted block markers are defused, the lookalike warning reads look-alike letters, and the `daily-briefing` skill treats approvals and urgency as claims. Later that day the injection detector came forward from Phase 2 too, with the company-name and Reply-To warnings in the briefing and the ranking change. A new briefing eval measured them: planted attacks handled went from 40% to 100% ([03 §10](03-ai-design.md#10-evaluation)). A code check now also drops a briefing line that names a day of the week the email doesn't.
 
 ### Acceptance criteria
 - [ ] Sign-in works end to end with the pilot account, including MFA. A different account is refused.
 - [ ] The briefing is ready by 07:30 (or at the next start) on 5 working days in a row, and every item links to its source.
 - [ ] Mail "find" answers in under 10 s at p90. **Not met on 14 December 2026:** 11–22 s with the model loaded (task 5).
-- [ ] The real-tenant checklist is complete, with results recorded in 04.
-- [ ] Leak tests and sign-in tests pass.
+- [x] The real-tenant checklist is complete, with results recorded in 04. **Done on 15 December 2026.**
+- [x] Leak tests and sign-in tests pass. **Done on 15 December 2026:** a whole synthetic session (find, a question and its button, a failed search, the briefing, 👍 and a jobs tick) leaves no planted marker, name or subject in the logs or the store (`tests/security/test_leaks.py`), and the sign-in tests pass. The live check that a different account is refused is part of the first criterion.
 
 ### Testing requirements
 - Unit tests for time phrases (English and Arabic, user time zone, Monday–Friday week) and triage rules.
 - Adapter contract tests.
-- An integration test with mock Graph, Postgres and a small Ollama model.
+- An integration test with mock Graph, Postgres and a small Ollama model. **Built on 15 December 2026** (`tests/integration/test_agent_ollama.py`, run with `pytest -m ollama`): with the models in `.env`, the planner asks "Which Ahmed?", a button answers it, and the briefing's summaries are kept in the database and shown again without a second model call. It passed in 81 s on this PC.
 - Latency measurements.
-- Evals for triage and the planner.
+- Evals for triage and the planner. The triage rules have unit tests; a triage eval set comes with the model step.
 
 ## 4. Phase 2 · Ask and find with sources, and meeting prep
 
@@ -151,12 +160,16 @@ gantt
 1. Build the retrieval pipeline ([03 §6](03-ai-design.md#6-retrieval-rag)): search planning, parallel Graph searches, fetch-or-reuse by version, text extraction with caps, Arabic normalisation, chunking, embeddings, hybrid ranking with RRF, the citation checker.
 2. Add adapters G8, G9, G21 and G31–G37, and the matching read tools.
 3. Build the ask-and-find and summarise workflows, the meeting prep job (30 minutes before) and the prep workflow.
-4. Add spotlighting, the injection detector (ported from the Resume Parser project), the link allow-list and invisible-character stripping.
+4. Add spotlighting, the injection detector (ported from the Resume Parser project), the link allow-list and invisible-character stripping. Spotlighting and the link allow-list came in Phase 1, and invisible-character stripping and the detector after the red-team session (17 December 2026). Blocks carry the detector's warning, and the briefing keeps flagged emails from the model. Left for this task: the ⚠ on find results, and keeping a flagged source out of the tool loop.
 5. Add memory: preferences and aliases, with "what do you remember" and "forget".
 6. Add cards for answers with sources, meeting prep and find results. Add streaming where it's supported.
 
 ### API dependencies
 - Graph rows G8, G9, G21 and G31–G37.
+- **From the real-tenant checks (15 December 2026):**
+  - Chat search (G37) also needs `ChannelMessage.Read.All`, which is in Part B and needs admin consent. Until then, chats are found by listing recent chats and their messages (G35, G36).
+  - Converting a file to PDF (G34) redirects to a Microsoft media host (`*.svc.ms`), not SharePoint. The client's download allow-list needs that host for G34 only, after a check of Microsoft's documentation.
+  - A thread (G8) can't be sorted by Graph together with the `conversationId` filter (`InefficientFilter`), so code sorts it.
 
 ### Security considerations
 - Use only passages from the current search, with a per-user cache and a 14-day expiry.
@@ -407,7 +420,7 @@ volumes:
 python -m m365_assistant
 ```
 
-This starts the bot (`127.0.0.1:3978`); from Phase 1 also sign-in (`127.0.0.1:8000`) and the scheduler. Then start the Agents Playground (installed once with `npm install --prefix runtime/playground @microsoft/m365agentsplayground@0.2.31 --save-exact --ignore-scripts`):
+This starts the bot (`127.0.0.1:3978`) and the background jobs; with `DATA_MODE=real` also sign-in (`127.0.0.1:8000`). Then start the Agents Playground (installed once with `npm install --prefix runtime/playground @microsoft/m365agentsplayground@0.2.31 --save-exact --ignore-scripts`):
 
 ```powershell
 node runtime/playground/node_modules/@microsoft/m365agentsplayground/cli.js -e http://127.0.0.1:3978/api/messages -c msteams --host 127.0.0.1 --disable-telemetry

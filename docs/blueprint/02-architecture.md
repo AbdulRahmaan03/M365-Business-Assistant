@@ -51,7 +51,7 @@ flowchart TB
             web["Sign-in web<br/>127.0.0.1:8000 /auth, /healthz"]
             agent["Agent (LangGraph)"]
             tools["M365 tools (MCP server, in-process)"]
-            jobs["Scheduler (APScheduler)"]
+            jobs["Jobs (built-in 5-minute tick)"]
             gclient["Graph client (httpx)"]
             exec["Approval executor"]
         end
@@ -235,11 +235,11 @@ sequenceDiagram
     participant B as Bot
     Note over S: 07:00 on working days, in the user's time zone
     S->>J: Run for each signed-in user
-    J->>G: Today's calendarView and mailbox settings
-    J->>D: Inbox triage results and open follow-ups
+    J->>G: Today's calendarView, mailbox settings, and inbox mail since the last working day
+    Note over J: The triage rules pick the emails that need the user (03 §11)
     J->>L: Summarise the top items (one structured call)
     L-->>J: Short summaries
-    J->>D: Save the briefing card, ready by 07:30
+    J->>D: Save the emails and summaries (kept 14 days)
     Note over U,B: Later in the morning
     U->>B: Good morning
     B->>D: Load today's briefing
@@ -247,7 +247,9 @@ sequenceDiagram
     B-->>U: Briefing card, shown at once
 ```
 
-If the PC was off at 07:00, the job runs on the next start (APScheduler catch-up), and the user sees "Preparing your briefing…" until it's ready.
+If the PC was off at 07:00, the first tick after the next start prepares it (catch-up). If the user asks first, the briefing is prepared on the spot and kept for the rest of the day. A briefing without summaries (the model was down) isn't kept, so the next tick tries again.
+
+**Known trade-off on one CPU.** Ollama answers one request at a time here, so a request sent while the catch-up briefing is being summarised waits for it. In the Playground test on 15 December 2026, the first question after a start waited 92 s (the briefing's call took 79 s cold). At 07:00 nobody is usually asking yet; the cost is on a late start.
 
 ## 6. Trust boundaries
 
@@ -308,7 +310,7 @@ flowchart LR
 | D11 | **Multilingual embeddings: `bge-m3`**, 1,024 dimensions, chosen in the bake-off | `embeddinggemma` (tied on recall and about 2.8× faster, but Gemma terms, 768 dimensions, 2K context); `qwen3-embedding` (0.6B); `nomic-embed-text` (English-focused baseline) | Arabic content must be found as well as English. Best Arabic dense recall and no-answer separation. MIT licence | A faster model matches it on Arabic recall |
 | D12 | **Sign-in: MSAL auth code + PKCE on localhost**, DPAPI-encrypted cache, Teams user linked by `oid` | Device code flow (phishing-prone and often blocked by Conditional Access); Teams SSO (needs an Azure Bot OAuth connection) | Works with no Azure resources and respects MFA and Conditional Access | Production (Teams SSO and on-behalf-of) |
 | D13 | **LangSmith** for evals and traces on synthetic data. Real-data runs hide inputs, outputs and metadata, or tracing is off. Local JSON logs with redaction | Self-hosted Langfuse (another Docker stack); no tracing | The free tier covers the pilot, the dataset and eval tooling is good, and masking is documented | Content-level traces of real runs are needed (then self-hosted Langfuse) |
-| D14 | **APScheduler inside the process**, catching up missed runs on start | Windows Task Scheduler; n8n; Celery | One process, shared code and database, nothing extra to install | A multi-user server (then a job queue) |
+| D14 | **A small built-in scheduler inside the process** (`jobs/runner.py`): one asyncio loop that ticks every 5 minutes and runs each job when it's due. Catch-up is free: the briefing is due from 07:00 until today's is stored. Changed from APScheduler on 15 December 2026 | APScheduler (planned until Phase 1 task 6); Windows Task Scheduler; n8n; Celery | Three jobs on fixed rules need about 100 lines we can read and test, and no new dependency (AGENTS.md rule 8). A scheduler library would add a package to review, and its catch-up settings would still need testing | A multi-user server (then a job queue), or jobs with many schedules |
 | D15 | **Small document parsers** (pypdf, python-docx, openpyxl, python-pptx). Docling only if evals show gaps with tables or scanned PDFs | MarkItDown; Docling from day 1 | Light, well-known and offline. Docling brings large models | Evals show table or scan gaps |
 
 **Phase 1 notes (task 5, 14 December 2026).**
@@ -350,9 +352,9 @@ How each technology from the brief and the portfolio list was judged. "Use" mean
 
 ```text
 src/m365_assistant/
-├── __main__.py         starts the bot server, the sign-in server (DATA_MODE=real) and the scheduler (later in Phase 1) in one asyncio loop. On Windows it uses a selector loop, which psycopg's async driver needs
+├── __main__.py         starts the bot server, the sign-in server (DATA_MODE=real) and the background jobs in one asyncio loop. On Windows it uses a selector loop, which psycopg's async driver needs
 ├── config.py           settings from .env (pydantic-settings); refuses to start on missing or unsafe values
-├── logging_setup.py    JSON logs with the redaction filter
+├── logging_setup.py    JSON logs with the redaction filter (`redact()`)
 ├── text.py             small text helpers, such as the reply language (06 §9)
 ├── times.py            Windows-to-IANA time zones, and times as "Thu 10 Dec, 15:00" in the user's zone
 ├── teams/              Teams SDK app: message and card-action handlers, streaming, local-mode guards (guard.py)
@@ -370,10 +372,12 @@ src/m365_assistant/
 │   ├── read.py         the Phase 1 read tools, as plain async functions
 │   └── server.py       the MCP server: one per session, read-only tools, fixed error messages
 ├── agent/              the LangGraph agent; schemas.py and skills.py from Phase 0
-│   ├── assistant.py    one turn: the thread per user and conversation, the time limit, fixed replies for failures, the checkpointer
+│   ├── assistant.py    one turn, or a click on a question's button: the thread per user and conversation, the time limit, fixed replies for failures, the checkpointer; the demo and real agents
 │   ├── graph.py        the graph: pre-router and planner, find, the "Which Ahmed?" question, the briefing
 │   ├── planner.py      the plan-request call
 │   ├── find.py, briefing.py   the Phase 1 workflows (draft and send, follow-ups and the tool loop come later)
+│   ├── triage.py       the inbox triage rules, shared by the triage job and the briefing
+│   ├── views.py        one "view" of a reply, which both the plain text and the card are drawn from
 │   ├── time_phrases.py "last week", "منذ يومين" and the like, as dates in the user's time zone
 │   ├── replies.py      the fixed replies in English and Arabic
 │   └── draft_guard.py  the draft check: links and addresses only from the user's request (Phase 0, wired in Phase 3)
@@ -381,15 +385,16 @@ src/m365_assistant/
 ├── retrieval/          query planning, fetch, text extraction, chunking, embedding, ranking, citations
 ├── memory/             profile, aliases, commitments
 ├── llm/                provider policy, Ollama and cloud providers, call accounting
-├── security/           spotlighting, injection detector, link allow-list, redaction
-├── cards/              Adaptive Card templates (cards/templates/*.json), builders and the card-rule checker
-├── jobs/               briefing, meeting prep, inbox triage, follow-up extraction, retention purge
-├── db/                 connection pool, SQL migrations, repositories (every method takes user_id)
+├── security/           spotlighting (spotlight.py), the injection detector (injection.py), the link allow-list (links.py)
+├── cards/              Adaptive Card templates (cards/templates/*.json), builders and the card-rule checker. Results, the briefing and questions are built from the parts in view.json
+├── jobs/               the built-in scheduler (runner.py): inbox triage, the daily briefing and the retention purge; meeting prep and follow-up extraction come later
+├── db/                 SQL migrations; store.py: the briefing, triage labels, delta links and feedback (every method takes user_id; an in-memory store for the demo) and the nightly purge
 └── admin/              CLI: status, wipe cache, revoke sign-in, purge, export audit
 skills/                 one SKILL.md per job (see 03)
 evals/                  synthetic datasets and runners
 synthetic/              the demo company: people, mail, files, chats, calendar
 tests/                  unit, contract, integration, security
+scripts/                new_env.py; tenant_checks.py, the real-tenant checks in 04 §11; red_team.py, the red-team session (05 §16)
 docker-compose.yml      PostgreSQL + pgvector on 127.0.0.1
 ```
 
@@ -453,7 +458,7 @@ class ActionExecutor(Protocol):  # Phase 3
 | 3978 | `/api/messages` | POST | Agents Playground (local), Teams service (Phase 4, via Dev Tunnel) | Bot Framework JWT validated by the Teams SDK. Local mode only: unauthenticated requests are allowed for the Playground, behind the local-mode guards in [section 6](#6-trust-boundaries) | The only endpoint ever exposed beyond the PC. Every other path on port 3978 returns 404, including FastAPI's `/docs` and `/openapi.json`, which are switched off |
 | 8000 | `/auth/login?link=…` | GET | The user's browser on this PC | One-time link code | Starts the auth code flow |
 | 8000 | `/auth/callback` | GET | Entra redirect | `state` + PKCE, checked by MSAL | Checks `tid` and `oid`, links the user, saves tokens |
-| 8000 | `/healthz` | GET | Local checks | None. It returns only up/down flags, no data | Database, Ollama, scheduler, token-cache status |
+| 8000 | `/healthz` | GET | Local checks | None. It returns only up/down flags, no data | Flags for the database, sign-in, Ollama, the scheduler (a job tick started in the last 15 minutes) and the token cache (a signed-in user has tokens on this PC). `status` is `degraded` when any is down. A check that fails or takes over 2 seconds counts as down, with no reason shown |
 
 There are no admin web pages. Admin tasks are CLI commands (`python -m m365_assistant.admin status | wipe-cache | revoke | purge | export-audit`), so there's nothing extra to attack. Sign-out is a chat command.
 
@@ -598,6 +603,7 @@ erDiagram
         text status
         timestamptz snoozed_until
         real confidence
+        timestamptz created_at
         timestamptz closed_at
     }
     memories {
@@ -790,7 +796,7 @@ Every dependency needs a reason here (rule 8 in [AGENTS.md](../../AGENTS.md)). *
 | `langchain-mcp-adapters` | planned (Phase 2, with the tool loop): 0.3.2 seen | MIT | MCP tools as LangChain tools | **Not verified:** support for `mcp` 2.x and its in-process `Client`. Fallback: a stdio subprocess. Not approved yet |
 | `mcp` (official MCP Python SDK) | 2.3.0 pinned | MIT | Our M365 MCP server (`MCPServer`), and its in-process `Client` in tests | From the MCP project (chosen on 14 December 2026 over the standalone `fastmcp` 4.2.9, released two days earlier). It brings `mcp-types`, `jsonschema` (with `attrs`, `referencing`, `rpds-py` and `jsonschema-specifications`), `python-multipart`, `sse-starlette` and `pywin32`. `sse-starlette` is pinned at 3.7.3, because 3.8.0 was one day old; we don't use its web transport. `httpx2` and `opentelemetry-api` were already here through the Teams SDK. OpenTelemetry stays switched off, with no OTel SDK or exporter installed. `MCPServer` calls `logging.basicConfig`, which does nothing after our logging setup. AI library: review each upgrade |
 | `pgvector` (Python) | planned (Phase 2) | MIT | Vector type for psycopg | – |
-| `apscheduler` | planned (Phase 1) | MIT | Background jobs | – |
+| `apscheduler` | dropped (D14) | MIT | – | Replaced by the built-in scheduler in `jobs/runner.py` |
 | `beautifulsoup4` | planned (Phase 2) | MIT | Chat message HTML to text | – |
 | `docling` | – | MIT | *Only if* evals show table or scan gaps | Large models: add only with evidence |
 | `langsmith` | 0.16.11 pinned (via `langchain-core`; a dev tool until Phase 1) | MIT | Eval datasets (`python -m evals upload`) and traces, synthetic data only | Now installed at run time too, and LangGraph traces to it by itself whenever the tracing variables are set: the real-data rules in section 12 apply to the bot. The `orjson` exception accepted in Phase 0 is closed, because `langsmith` now uses `meteorjson`. It brings `requests-toolbelt`, `zstandard`, `distro` and `sniffio` |

@@ -82,7 +82,7 @@ asyncio_default_fixture_loop_scope = "function"
 addopts = "-ra --strict-markers -m 'not integration and not ollama'"
 markers = [
     "integration: needs PostgreSQL in Docker (run with -m integration)",
-    "ollama: needs a local Ollama model (run with -m ollama)",
+    "ollama: needs a local Ollama model and PostgreSQL in Docker (run with -m ollama)",
 ]
 filterwarnings = [
     "error::pytest.PytestUnraisableExceptionWarning",

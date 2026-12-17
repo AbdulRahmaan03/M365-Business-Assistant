@@ -1,4 +1,5 @@
-"""G6, G7, G10 and G51: search mail, read messages as plain text, and new inbox mail since last time.
+"""G6, G7, G10 and G51: search mail, read messages as plain text (or just where replies go), and new inbox mail
+since last time.
 
 Subjects, previews and bodies are untrusted content: the tools spotlight them before a model sees them (03 §5),
 and nothing here logs them.
@@ -157,6 +158,20 @@ async def read_messages(graph: GraphApi, user: UserContext, message_ids: list[st
     paths = [f"/me/messages/{segment(i)}?$select={MESSAGE_FIELDS}" for i in message_ids]
     results = await batch_get(graph, user, paths, headers=TEXT_BODY)
     return [r if isinstance(r, GraphError) else message(r) for r in results]
+
+
+# G7 through G51
+async def reply_addresses(graph: GraphApi, user: UserContext, message_ids: list[str]) -> dict[str, tuple[str, ...]]:
+    """Where replies to each message would go, if not to its sender (its Reply-To addresses), in one $batch call
+    for up to 20 messages. Kept out of SUMMARY_FIELDS so the inbox delta query (G10) stays as tested. A message
+    Graph didn't return is left out."""
+    paths = [f"/me/messages/{segment(i)}?$select=id,replyTo" for i in message_ids]
+    results = await batch_get(graph, user, paths)
+    return {
+        message_id: tuple(a.email for a in addresses(result.get("replyTo")) if a.email)
+        for message_id, result in zip(message_ids, results, strict=True)
+        if not isinstance(result, GraphError)
+    }
 
 
 # G10
