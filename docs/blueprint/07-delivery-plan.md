@@ -105,7 +105,7 @@ gantt
 5. The LangGraph skeleton: pre-router, planner (`plan-request` skill), the briefing workflow, and mail "find". **Built on 14 December 2026** (`agent/`, the `daily-briefing` skill, the Postgres checkpointer with a strict serializer; how it works is in [03 §3](03-ai-design.md#3-orchestration-langgraph)). The bot runs it in synthetic mode on DemoCo.
    - **Tested:** unit tests for time phrases (English and Arabic), find, the briefing and the graph with fake models; an integration test with mock Graph and Postgres (a "Which Ahmed?" question survives a restart, and the database roles keep their limits); and a live run in Agents Playground with `ministral-3:8b`.
    - **Fixed after the live run:** a search needed every keyword, and the planner adds extra ones ("purchase order" for "PO"), so find now searches again for any of them and says so. "Latest" often lands in the keywords instead of the time phrase, so code reads it from there and from the message. The fake "CEO" email in the briefing now carries a ⚠ with its real address ([05 S4](05-security-governance.md#4-threat-model-stride)).
-   - **Not met: find in under 10 s at p90.** The planner call takes 11–22 s with the model loaded, and about 74 s when Ollama has to load it first; the search itself takes milliseconds. One 8B model on this CPU can't meet the target. The options are a smaller planner model (none passed the Phase 0 planner gate), a code-only path for simple "find X from Y" requests, or a relaxed target. **Decision needed.**
+   - **Not met: find in under 10 s at p90.** The planner call takes 11–22 s with the model loaded, and about 74 s when Ollama has to load it first; the search itself takes milliseconds. One 8B model on this CPU can't meet the target. The options were a smaller planner model (none passed the Phase 0 planner gate), a code-only path for simple "find X from Y" requests, or a relaxed target. **Decided on 21 December 2026: the find fast path.** Code recognises a clear find request, and a shorter model call picks out only the names, time words and topic words ([03 §3](03-ai-design.md#3-orchestration-langgraph)). In the eval that call takes 5.4 s at p50 and 6.8 s at p90, against 12.5 s and 14.2 s for the planner, with plans as good and the same first email found for all 16 find requests ([report](../../evals/reports/find-igpu-ministral-3-8b.md)).
    - **Known limits:** an Arabic name ("حمد") doesn't match a directory name written in English ("Hamad Al Ketbi"); aliases arrive with memory in Phase 3. While one model fills both roles, find needs it for the plan, so with Ollama down only "brief me" works ([03 §12](03-ai-design.md#12-failure-handling)).
    - **Real mode wired on 15 December 2026**, after IT's security review: the agent runs on each signed-in user's own Microsoft 365 through their delegated token, with conversations and the store in PostgreSQL. The app passes the checked LangSmith settings to the process environment before it starts, because the SDK reads only that ([05 I2](05-security-governance.md#4-threat-model-stride)).
 6. Jobs: inbox triage (delta, every 5 minutes), the briefing at 07:00 with catch-up on start, and the nightly retention purge. **Built on 15 December 2026** (`jobs/runner.py`, `db/store.py`, `agent/triage.py`), on a small built-in scheduler instead of APScheduler ([02 D14](02-architecture.md#71-decision-log-adr-lite)).
@@ -133,8 +133,8 @@ gantt
 
 ### Acceptance criteria
 - [ ] Sign-in works end to end with the pilot account, including MFA. A different account is refused.
-- [ ] The briefing is ready by 07:30 (or at the next start) on 5 working days in a row, and every item links to its source.
-- [ ] Mail "find" answers in under 10 s at p90. **Not met on 14 December 2026:** 11–22 s with the model loaded (task 5).
+- [ ] The briefing is ready by 07:30 (or at the next start) on 5 working days in a row, and every item links to its source. **Running since 21 December 2026**, started by the logon task (§10). `python scripts/briefing_days.py` reads each day from the local database: when the briefing was kept, the start before it, and how many emails link to their source, with no content. A briefing counts as at the next start when it's kept within 15 minutes of a start after 07:00. Day 1, Monday 21 December: kept at 11:29, a minute after the 11:28 start, with 2 of 2 emails linked. The earliest the run can pass is Friday 25 December.
+- [ ] Mail "find" answers in under 10 s at p90. **Not met on 14 December 2026:** 11–22 s with the model loaded (task 5). **The find fast path, built on 21 December 2026,** takes 6.8 s at p90 for its model call in the eval, and the search adds a few Graph requests. Still to check in live use: the bot logs each turn's duration and reply kind, with no content, so the p90 can be read from `runtime/logs/assistant.log` after a week of real finds.
 - [x] The real-tenant checklist is complete, with results recorded in 04. **Done on 15 December 2026.**
 - [x] Leak tests and sign-in tests pass. **Done on 15 December 2026:** a whole synthetic session (find, a question and its button, a failed search, the briefing, 👍 and a jobs tick) leaves no planted marker, name or subject in the logs or the store (`tests/security/test_leaks.py`), and the sign-in tests pass. The live check that a different account is refused is part of the first criterion.
 
@@ -428,7 +428,29 @@ node runtime/playground/node_modules/@microsoft/m365agentsplayground/cli.js -e h
 
 Open `http://127.0.0.1:56150` and say "help" (from Phase 1, "hi", then follow the sign-in card).
 
-**Run automatically.** A Windows scheduled task at logon runs `scripts\start.ps1`, which starts Docker, checks Ollama and starts the assistant. Missed briefings catch up on start.
+**Run automatically.** A Windows scheduled task at logon runs `scripts\start.ps1`, which starts Docker, checks Ollama and starts the assistant. Missed briefings catch up on start. **Set up on 21 December 2026**, for the five-day briefing run (§3).
+
+- `start.ps1` waits for Docker and the database to be healthy, starts Ollama if it isn't running, then starts `python -m m365_assistant` in real mode in a minimised window. Each step goes to `runtime\logs\start.log`. It does nothing if the assistant is already listening, so running it twice is safe.
+- The task runs it a minute after you sign in to Windows, as you, without admin rights, and on battery too. It stops `start.ps1` if it runs longer than 15 minutes; the assistant itself keeps running.
+- To stop the assistant, close its minimised window.
+
+Register the task once, from the repository folder:
+
+```powershell
+$action = New-ScheduledTaskAction -Execute powershell.exe -Argument "-NoProfile -File `"$($PWD.Path)\scripts\start.ps1`"" -WorkingDirectory $PWD.Path; $trigger = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"; $trigger.Delay = 'PT1M'; $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 15) -MultipleInstances IgnoreNew; $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited; Register-ScheduledTask -TaskName "M365 Business Assistant (pilot)" -Action $action -Trigger $trigger -Settings $settings -Principal $principal
+```
+
+Start it now without signing out:
+
+```powershell
+Start-ScheduledTask -TaskName "M365 Business Assistant (pilot)"
+```
+
+Remove it after the pilot:
+
+```powershell
+Unregister-ScheduledTask -TaskName "M365 Business Assistant (pilot)" -Confirm:$false
+```
 
 **Operate**
 

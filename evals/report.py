@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -134,6 +134,91 @@ def planner_markdown(meta: dict[str, object], summary: dict[str, Any], rows: Seq
         if wrong
         else "None."
     )
+    return "\n\n".join(parts)
+
+
+def find_markdown(meta: dict[str, object], summary: dict[str, Any], rows: Sequence[dict[str, Any]]) -> str:
+    route, fast, full, gates = summary["routing"], summary["fast"], summary["planner"], summary["gates"]
+    others, search = route["cases"] - route["find_cases"], summary["search"]
+
+    def compared(label: str, name: str, show: Callable[[float | None], str]) -> list[str]:
+        return [label, show(fast[name]), show(full[name]), "not worse", verdict(gates[f"{name}_not_worse"])]
+
+    def said(plan: dict[str, Any] | None) -> str:
+        if plan is None:
+            return "no plan"
+        parts = [", ".join(plan["people"]), plan["time_phrase"] or "", ", ".join(plan["keywords"])]
+        return " · ".join(part or "–" for part in parts)
+
+    parts = [
+        head(f"Find fast path eval: {meta.get('Model', '')}", meta),
+        "## Gates (03 §3)",
+        table(
+            ["Check", "Fast path", "Full planner", "Gate", ""],
+            [
+                [
+                    "Other requests sent to the fast path",
+                    f"{len(route['wrong'])} of {others}",
+                    "–",
+                    "none",
+                    verdict(gates["no_wrong_turns"]),
+                ],
+                compared("People F1", "people_f1", num),
+                compared("Time phrase", "time_accuracy", pct),
+                compared("Sources recall", "sources_recall", num),
+                compared("Keyword recall", "keyword_recall", num),
+                compared("Language", "language_accuracy", pct),
+                [
+                    "Requests where only the planner's plan finds DemoCo emails",
+                    f"{len(search['lost'])} of {search['cases']}",
+                    "–",
+                    "none",
+                    verdict(gates["search_not_worse"]),
+                ],
+                ["p90", secs(fast["p90_ms"]), secs(full["p90_ms"]), "≤ 8.0 s", verdict(gates["fast_p90"])],
+            ],
+        ),
+        f"Both plans find the same first email for {search['same_first']} of {search['cases']} requests "
+        "(find on DemoCo, as its pilot user).",
+        "## Routing: code, on every case",
+        table(["Intent", "Cases", "Fast path"], route["by_intent"]),
+        "Find requests that miss the fast path: " + (", ".join(route["missed"]) or "none") + ".",
+        f"Retrieval questions that take the fast path: {len(route['questions_fast'])} of {route['questions']}"
+        + (f" ({', '.join(route['questions_fast'])})." if route["questions_fast"] else "."),
+        "## Speed on this PC",
+        table(
+            ["", "p50", "p90", "Prompt tokens (mean)", "Output tokens (mean)", "Valid JSON first time"],
+            [
+                [
+                    name,
+                    secs(s["p50_ms"]),
+                    secs(s["p90_ms"]),
+                    num(s["mean_prompt_tokens"], 0),
+                    num(s["mean_output_tokens"], 0),
+                    pct(s["schema_valid"]),
+                ]
+                for name, s in (("Fast path", fast), ("Full planner", full))
+            ],
+        ),
+        "## Cases: people · time phrase · keywords",
+        table(
+            ["Case", "Fast path", "Full planner", "Emails found", "Same first", "Fast", "Planner"],
+            [
+                [
+                    r["id"],
+                    said(r["fast"]["plan"]),
+                    said(r["planner"]["plan"]),
+                    f"{r['fast']['found']} / {r['planner']['found']}",
+                    "yes" if r["same_first"] else "no",
+                    secs(r["fast"]["total_ms"]),
+                    secs(r["planner"]["total_ms"]),
+                ]
+                for r in rows
+            ],
+        )
+        if rows
+        else "No case took the fast path.",
+    ]
     return "\n\n".join(parts)
 
 

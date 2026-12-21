@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from evals import __main__ as cli
-from evals import briefing, datasets, drafting, planner, report, retrieval
+from evals import briefing, datasets, drafting, find, planner, report, retrieval
 from evals.datasets import BriefingCase, DraftingCase, PlannerCase, RetrievalCase
 from evals.langsmith_sync import upload
 from m365_assistant.agent.schemas import EmailDraft
@@ -77,6 +77,62 @@ async def test_planner_run_and_score() -> None:
     markdown = report.planner_markdown({"Model": "fake"}, summary, planner.rows(outcomes))
     assert "| Intent accuracy, clear requests | 33.3% | ≥ 90% | fail |" in markdown
     assert "| p4 | invite_response | schema_failed | – |" in markdown
+
+
+# -- find fast path -------------------------------------------------------------------------------------------------
+
+
+async def test_find_eval_routes_then_compares_both_calls(graph: MockGraph) -> None:
+    cases = [
+        PlannerCase("f1", "Find the proposal from Ahmed", "en", "find", people=("Ahmed",), keywords=("proposal",)),
+        PlannerCase("f2", "Show me my day", "en", "briefing"),
+        PlannerCase("f3", "ابحث عن عقد التخزين", "ar", "find", keywords=("عقد",)),
+    ]
+    questions = [RetrievalCase("q1", "omar", "en", "Find the brochure", "F1", ("file.x",), "x")]
+    route = find.routing(cases, questions)
+    assert (route["fast"], route["find_recall"], route["precision"]) == (2, 1.0, 1.0)
+    assert route["by_intent"] == [("briefing", 1, 0), ("find", 2, 2)] and route["questions_fast"] == ["q1"]
+    router, fake = router_for(
+        Task.PLAN,
+        [
+            json.dumps({"people": ["Ahmed"], "time_phrase": None, "keywords": ["proposal"]}),  # f1, fast path
+            plan_json(people=["Ahmed"], keywords=["proposal"], sources=["mail"]),  # f1, planner
+            json.dumps({"people": [], "time_phrase": None, "keywords": ["عقد", "contract"]}),  # f3, fast path
+            plan_json(language="ar", keywords=["التخزين"], sources=["mail"]),  # f3, planner: misses «عقد»
+        ],
+    )
+    seen: list[str] = []
+    fast, full = await find.run(router, cases, progress=lambda name, o: seen.append(f"{name} {o.case.id}"))
+    assert seen == ["fast f1", "planner f1", "fast f3", "planner f3"]  # one after the other, case by case
+    assert "What to search for" in fake.calls[0][0].content and "Plan a request" in fake.calls[1][0].content
+    assert fast[1].plan is not None and fast[1].plan.language == "ar"  # code's language, not the model's
+    results = await find.searches(graph, fast, full)
+    assert results[0][0] and results[0][0] == results[0][1]  # "Which Ahmed?" answered with the first: same emails
+    summary = find.score(route, fast, full, results)
+    assert summary["search"]["cases"] == 2 and summary["gates"]["search_not_worse"]
+    assert summary["fast"]["keyword_recall"] == 1.0 and summary["planner"]["keyword_recall"] == 0.5
+    assert summary["gates"]["no_wrong_turns"] and summary["gates"]["keyword_recall_not_worse"]
+    assert summary["gates"]["fast_p90"]  # the fake takes milliseconds
+    markdown = report.find_markdown({"Model": "fake"}, summary, find.rows(fast, full, results))
+    assert "| Other requests sent to the fast path | 0 of 1 |" in markdown
+    assert (
+        "Ahmed · – · proposal" in markdown and "Retrieval questions that take the fast path: 1 of 1 (q1)." in markdown
+    )
+
+
+def test_a_wrong_turn_fails_the_find_gate() -> None:
+    route = find.routing([PlannerCase("x", "Find the email from Sara and the contract", "en", "draft_email")])
+    assert route["wrong"] == ["x"] and route["precision"] == 0.0
+    summary = find.score(route, [], [])
+    assert not summary["gates"]["no_wrong_turns"] and not summary["gates"]["fast_p90"]
+
+
+def test_the_find_gate_fails_when_only_the_planner_finds_emails() -> None:
+    case = PlannerCase("f1", "Find the proposal", "en", "find")
+    fast = [planner.PlannerOutcome(case, None, "schema_failed", 1.0)]
+    full = [planner.PlannerOutcome(case, None, "ok", 1.0)]
+    summary = find.score(find.routing([case]), fast, full, [([], ["https://outlook.example/1"])])
+    assert summary["search"]["lost"] == ["f1"] and not summary["gates"]["search_not_worse"]
 
 
 # -- retrieval --------------------------------------------------------------------------------------------------

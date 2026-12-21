@@ -23,8 +23,8 @@ from tests.integration.conftest import Databases
 
 pytestmark = pytest.mark.integration
 
-PLAN = json.dumps({"intent": "find", "language": "en", "people": ["Ahmed"], "time_phrase": None, "sources": ["mail"],
-                   "keywords": ["proposal"], "target": None, "confidence": 0.9})  # fmt: skip
+# "find the proposal from Ahmed" takes the find fast path, whose reply is a FindPlan
+FOUND = json.dumps({"people": ["Ahmed"], "time_phrase": None, "keywords": ["proposal"]})
 
 
 def assistant(saver: Any, plans: list[str]) -> Assistant:
@@ -38,7 +38,7 @@ async def test_a_question_survives_a_restart(dbs: Databases, graph: MockGraph, o
         return ToolSession(omar, graph, now=lambda: graph.now)
 
     async with postgres_checkpointer(dbs.rw) as saver:
-        question = await assistant(saver, [PLAN]).handle(session(), "chat-1", "find the proposal from Ahmed")
+        question = await assistant(saver, [FOUND]).handle(session(), "chat-1", "find the proposal from Ahmed")
     assert question.kind == "question"
 
     async with postgres_checkpointer(dbs.rw) as saver:  # a new process: a new pool and a new graph

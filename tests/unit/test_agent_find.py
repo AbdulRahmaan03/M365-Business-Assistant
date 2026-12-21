@@ -8,8 +8,9 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+from evals import datasets
 from m365_assistant.agent import find, replies
-from m365_assistant.agent.schemas import RequestPlan
+from m365_assistant.agent.schemas import FindPlan, RequestPlan
 from m365_assistant.graph import UserContext
 from m365_assistant.graph.mock import MockGraph
 from m365_assistant.times import TimeStyle
@@ -191,3 +192,96 @@ async def test_latest_in_the_keywords_or_only_the_message(graph: MockGraph, omar
     assert whens == sorted(whens, reverse=True)
     plain, _ = await find.prepare(session, plan(keywords=["forklift"]), "en", "Find the forklift emails")
     assert not plain["newest_first"]
+
+
+# -- the find fast path ---------------------------------------------------------------------------------------------
+
+FAST = [
+    "Find the latest proposal from Ahmed",
+    "Please find the PO-7781 invoice",
+    "Hi, could you look up the fuel surcharge memo?",
+    "Where’s Ahmed's email about the racking",
+    "Show me emails from Khalid",
+    "I'm looking for the cold storage proposal",
+    "Find Khalid's reply about the racking",  # "reply" names the email, not a second action
+    "ابحث لي عن عقد التخزين",
+    "دو\u0651ر لي على فاتورة الشحن",  # with a shadda, which doesn't matter
+    "وين ملف الميزانية؟",
+    "أرني فاتورة Dune Packaging",
+]
+PLANNER = [
+    "Can you find out when the contract expires?",
+    "Find a time with Ahmed next week",
+    "Look for a free slot on Sunday",
+    "Show me my tasks",  # "show" needs a document
+    "show me today's schedule",
+    "Show me what I promised this week",
+    "Find who hasn't replied to me",
+    "Find what you remember about me",
+    "Where is Ahmed?",
+    "Where is the Excel training?",  # an event, not a file
+    "Find it",  # only a pronoun
+    "find the latest email",  # nothing to search for
+    "find x",
+    "Find the email from Sara and reply yes",
+    "Find the invoice, forward it to finance",
+    "find the contract and summarise it",
+    "Find my meeting with Ahmed",
+    "Search my calendar for the audit",
+    "أين الاجتماع؟",
+    "ابحث عن وقت مناسب لي ولنادية",
+    "ابحث عن رسالة أحمد ورد عليها",
+    "Find " + "the contract " * 20,  # too long to be sure
+]
+
+
+@pytest.mark.parametrize("text", FAST)
+def test_clear_find_requests_take_the_fast_path(text: str) -> None:
+    assert find.is_find_request(text)
+
+
+@pytest.mark.parametrize("text", PLANNER)
+def test_anything_less_clear_goes_to_the_planner(text: str) -> None:
+    assert not find.is_find_request(text)
+
+
+def test_the_planner_dataset_routes_exactly() -> None:
+    """Every find request in the planner's dataset takes the fast path, and nothing else does."""
+    cases = datasets.load_planner()
+    assert [c.id for c in cases if find.is_find_request(c.text)] == [c.id for c in cases if c.intent == "find"]
+
+
+@pytest.mark.parametrize(
+    ("text", "sources"),
+    [
+        ("Find the proposal from Ahmed", ["mail"]),
+        ("Look for the Excel file with the dispatch schedule", ["mail", "files"]),
+        ("Find the chat where Tariq talked about truck 7", ["mail", "chats"]),
+        ("ابحث عن الكتيب العربي الجديد", ["mail", "files"]),  # «الكتيب»: the article comes off
+        ("ابحث عن المحادثة التي ذكر فيها حمد الجرد", ["mail", "chats"]),
+    ],
+)
+def test_sources_named(text: str, sources: list[str]) -> None:
+    assert find.sources_named(text) == sources
+
+
+def test_the_find_plan_needs_every_field() -> None:
+    """Ollama's schema then makes the model write each field: with them optional, it sometimes wrote only {}."""
+    assert set(FindPlan.model_json_schema()["required"]) == {"people", "time_phrase", "keywords"}
+    with pytest.raises(ValueError):
+        FindPlan.model_validate_json("{}")
+
+
+def test_a_find_plan_becomes_a_request_plan() -> None:
+    found = FindPlan(people=["أحمد"], time_phrase="الشهر الماضي", keywords=["عرض", "proposal"])
+    plan = find.as_plan(found, "ابحث عن ملف العرض من أحمد الشهر الماضي", "ar")
+    assert plan == RequestPlan(
+        intent="find",
+        language="ar",
+        people=["أحمد"],
+        time_phrase="الشهر الماضي",
+        sources=["mail", "files"],
+        keywords=["عرض", "proposal"],
+        target=None,
+        confidence=0.9,
+    )

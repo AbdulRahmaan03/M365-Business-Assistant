@@ -29,13 +29,13 @@ from langgraph.types import Command, interrupt
 
 from ..config import DataClass
 from ..db.store import Store
-from ..llm import LLMRouter
+from ..llm import LLMRouter, SchemaError
 from ..text import Language
 from ..tools.session import ToolSession, one_line
 from . import briefing as briefing_workflow
 from . import find as find_workflow
 from . import replies
-from .planner import plan_request, unclear
+from .planner import plan_find, plan_request, unclear
 from .schemas import RequestPlan
 from .views import view_text
 
@@ -101,11 +101,20 @@ def reply(kind: str, text: str, **data: Any) -> dict[str, Any]:
 async def understand(
     state: AgentState, runtime: Runtime[AgentContext]
 ) -> Command[Literal["briefing", "find_prepare", "__end__"]]:
-    """The pre-router, then the planner: one structured call on the fast model (03 §3)."""
+    """The pre-router, then the planner: one structured call on the fast model (03 §3). A clear find request
+    takes the fast path instead: a shorter call that only picks out what to search for."""
     context, language = runtime.context, state["language"]
     if is_briefing_request(state["message"]):
         return Command(goto="briefing")
     context.progress(replies.WORKING[language])
+    if find_workflow.is_find_request(state["message"]):
+        try:
+            found = await plan_find(context.router, context.data, state["message"])
+        except SchemaError:
+            pass  # the full planner tries next
+        else:
+            fast = find_workflow.as_plan(found, state["message"], language)
+            return Command(goto="find_prepare", update={"plan": fast.model_dump(), "language": language})
     plan = await plan_request(context.router, context.data, state["message"])
     language = plan.language
     update: dict[str, Any] = {"plan": plan.model_dump(), "language": language}

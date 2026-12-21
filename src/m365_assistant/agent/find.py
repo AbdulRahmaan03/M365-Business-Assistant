@@ -15,12 +15,12 @@ from typing import Any
 
 from ..graph import mail as graph_mail
 from ..graph import people as graph_people
-from ..text import Language
+from ..text import Language, visible
 from ..times import TimeStyle
 from ..tools.read import is_internal
 from ..tools.session import ToolSession, one_line
 from . import replies
-from .schemas import RequestPlan
+from .schemas import FindPlan, RequestPlan, Source
 from .time_phrases import asks_for_latest, drop_latest, means_latest, normalise, parse_time_phrase
 from .views import View, item, section, view, view_text
 
@@ -259,3 +259,136 @@ def _unique(words: list[str]) -> list[str]:
             seen.add(word.casefold())
             kept.append(word)
     return kept
+
+
+# -- the find fast path (03 §3) -------------------------------------------------------------------------------------
+# A message that clearly asks to find an email, file or chat skips the planner, and the find-request skill only picks
+# out what to search for. Anything less clear goes to the planner, which is slower but decides everything: a verb that
+# can mean something else ("show me my day", "find a time", "find out"), "show" or "where" without a document, the
+# calendar, tasks, follow-ups and memory, a summary, a second action ("and reply"), or only a pronoun ("find it"). A
+# wrong turn here can only show search results instead of another answer: the fast path has no other tool. The
+# patterns are written as `_plain` leaves text: lower case, no Arabic vowel marks, «ا» for «أ», «إ» and «آ», «ي» for
+# «ى» and «ه» for «ة». Checked on the eval datasets by `python -m evals run find`.
+
+FAST_MAX_CHARS = 200
+_MARKS = re.compile("[\u064b-\u0652\u0670\u0640]")  # Arabic vowel marks, shadda, dagger alef and tatweel
+_LETTERS = str.maketrans({"أ": "ا", "إ": "ا", "آ": "ا", "ى": "ي", "ة": "ه", "\u2019": "'"})
+_WORD = re.compile(r"\w+")
+_POLITE = re.compile(
+    r"^(?:(?:please|pls|plz|kindly|hey|hi|hello|can you|could you|would you|will you|"
+    r"لو سمحت|من فضلك|رجاء|ممكن|هل يمكنك|هل ممكن)[\s,،]+)+"
+)
+_FIND = re.compile(  # verbs that only mean "find"
+    r"^(?:(?:help me |i need to |i want to )?find(?: me)?|search(?: for)?|look (?:for|up)|locate|"
+    r"(?:i'm |i am )?looking for|ابحث(?:ي)?(?: لي)?(?: عن)?|دور(?:ي)?(?: لي)?(?: علي| عن)?|جد(?:ي)? لي)\b"
+)
+_SHOW = re.compile(  # verbs that can mean something else, so a document must be named too
+    r"^(?:show(?: me)?|pull up|get me|bring up|where(?:'s| is| are)|where can i find|"
+    r"اعرض(?:ي)?(?: لي)?|ارني|اريني|وريني|اين|وين|فين)\b"
+)
+_NOT_FAST = re.compile(
+    r"^find out\b|\b(?:a time|time slots?|slots?|free|availability|available|time to meet)\b"
+    r"|\b(?:meetings?|calendar|appointments?|invites?|invitations?|agenda|events?|calls?|webinars?|workshops?|"
+    r"trainings?|sessions?|town ?halls?)\b"
+    r"|\b(?:summari[sz]e|summary|tasks?|to-?dos?|reminders?|remind|promised?|owe|follow[- ]?ups?|remember|forget|"
+    r"memory|my day|my week|on my plate|briefing|(?:hasn't|haven't|has not|have not|didn't|did not) "
+    r"(?:replied|reply|responded|answered))\b"
+    r"|(?:\band|\bthen|[,;&])\s+(?:also\s+)?(?:please\s+)?(?:reply|respond|send|forward|draft|write|email|schedule|"
+    r"book|cancel|decline|accept|move|reschedule|remind|create|add|share|invite|tell|ask|delete|open|summari[sz]e|"
+    r"translate)\b"
+    r"|وقت|موعد|متاح|اجتماع|تقويم|دعوه|فعاليه|ورشه|مكالمه|لخص|ملخص|تلخيص|مهام|مهمه|تذكير|تذكر|وعدت|متابعه"
+    r"|(?:\sو|\sثم\s+|،\s*)(?:رد علي|ارسل|حول|اكتب|الغ|اخبر|احذف|شارك|اجب)"
+)
+
+
+def _plain(text: str) -> str:
+    """The message as the patterns read it (see above), in single spaces and without end punctuation."""
+    text = _MARKS.sub("", visible(text).casefold()).translate(_LETTERS)
+    return " ".join(text.split()).rstrip(" .!?؟،")
+
+
+def _plain_set(words: str) -> frozenset[str]:
+    return frozenset(_plain(word) for word in words.split())
+
+
+_DOCUMENTS = _plain_set(
+    "file files document documents doc docs report reports invoice invoices plan plans proposal proposals quote "
+    "quotes quotation contract contracts agreement policy presentation deck slides spreadsheet sheet pdf memo email "
+    "emails mail message messages attachment attachments form brochure catalogue catalog handbook manual minutes "
+    "notes statement receipt letter template chat thread "
+    "ملف ملفات مستند مستندات وثيقة تقرير فاتورة فواتير خطة عرض عقد اتفاقية سياسة جدول كتيب دليل رسالة رسائل بريد "
+    "مرفق محضر إيصال خطاب نموذج محادثة"
+)
+_FILES = _plain_set(
+    "file files document documents doc docs report reports presentation deck slides spreadsheet sheet excel pdf "
+    "powerpoint plan handbook manual brochure booklet template "
+    "ملف ملفات مستند مستندات وثيقة تقرير كتيب دليل خطة"
+)
+_CHATS = _plain_set("chat chats conversation teams محادثة محادثات دردشة")
+# Words that say nothing to search for: a request needs at least one other word.
+_EMPTY = _plain_set(
+    "the a an my me our your his her their for about from to of in on with that this it them those these him one "
+    "ones all any some there is are was were i we you email emails mail message messages file files document "
+    "documents doc docs attachment attachments chat chats thread latest last recent new newest "
+    "عن من في لي على إلى مع هذا هذه ذلك تلك عنه عنها عنهم له لها كل التي الذي اللي ملف ملفات مستند مستندات رسالة "
+    "رسائل بريد مرفق مرفقات محادثة آخر أحدث جديد"
+)
+
+
+def _forms(word: str) -> set[str]:
+    """A word, and the word without the Arabic prefixes «و», «ب», «ل», «ف», «ك» and the article «ال»."""
+    forms = {word}
+    for _ in range(2):
+        for form in list(forms):
+            if form.startswith("ال") and len(form) > 3:
+                forms.add(form[2:])
+            if form[:1] in {"و", "ب", "ل", "ف", "ك"} and len(form) > 3:
+                forms.add(form[1:])
+    return forms
+
+
+def _names(text: str, words: frozenset[str]) -> bool:
+    return any(_forms(word) & words for word in _WORD.findall(text))
+
+
+def is_find_request(text: str) -> bool:
+    """A message that clearly asks to find an email, file or chat, so it can skip the planner (the fast path)."""
+    said = _POLITE.sub("", _plain(text))
+    if not said or len(said) > FAST_MAX_CHARS or _NOT_FAST.search(said):
+        return False
+    if found := _FIND.match(said):
+        rest = said[found.end() :]
+    elif found := _SHOW.match(said):
+        rest = said[found.end() :]
+        if not _names(rest, _DOCUMENTS):
+            return False  # "show me my day", "where is Ahmed?": the planner decides
+    else:
+        return False
+    return any(len(word) > 1 and not _forms(word) & _EMPTY for word in _WORD.findall(rest))
+
+
+def sources_named(text: str) -> list[Source]:
+    """Where a find request says to look: mail always (Phase 1 searches mail), and files or chats when named, so
+    the reply can say those come later, as it does after the planner."""
+    said = _plain(text)
+    sources: list[Source] = ["mail"]
+    if _names(said, _FILES):
+        sources.append("files")
+    if _names(said, _CHATS):
+        sources.append("chats")
+    return sources
+
+
+def as_plan(found: FindPlan, text: str, language: Language) -> RequestPlan:
+    """The fast path's FindPlan as the RequestPlan the find workflow takes. Code supplies the intent, the language
+    (06 §9) and the sources; a clear request needs no question, so confidence is the planner's usual 0.9."""
+    return RequestPlan(
+        intent="find",
+        language=language,
+        people=found.people,
+        time_phrase=found.time_phrase,
+        sources=sources_named(text),
+        keywords=found.keywords,
+        target=None,
+        confidence=0.9,
+    )

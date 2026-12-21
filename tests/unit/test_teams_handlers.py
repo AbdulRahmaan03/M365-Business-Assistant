@@ -348,9 +348,9 @@ class Demo:
     def __init__(self, graph: Any, omar: Any) -> None:
         from m365_assistant.db.store import MemoryStore
         from m365_assistant.tools.session import ToolSession
-        from tests.unit.test_agent import make_bot, plan
+        from tests.unit.test_agent import found, make_bot
 
-        self.bot = make_bot(graph, [plan(people=["Ahmed"], keywords=["proposal"])])
+        self.bot = make_bot(graph, [found(people=["Ahmed"], keywords=["proposal"])])
         self.store = MemoryStore([omar])
         self.omar = omar
         session_for = lambda _user: ToolSession(omar, graph, now=lambda: graph.now)  # noqa: E731

@@ -12,10 +12,18 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from m365_assistant.agent.planner import PLAN_MAX_TOKENS, UNCLEAR_BELOW, planner_messages
-from m365_assistant.agent.schemas import RequestPlan
+from m365_assistant.agent.find import as_plan
+from m365_assistant.agent.planner import (
+    FIND_MAX_TOKENS,
+    PLAN_MAX_TOKENS,
+    UNCLEAR_BELOW,
+    find_messages,
+    planner_messages,
+)
+from m365_assistant.agent.schemas import FindPlan, RequestPlan
 from m365_assistant.config import DataClass
 from m365_assistant.llm import LLMError, LLMRouter, ProviderPolicyError, SchemaError, Task
+from m365_assistant.text import language_of
 
 from . import metrics
 from .datasets import LANGUAGES, PlannerCase
@@ -41,7 +49,10 @@ async def run(
     cases: Sequence[PlannerCase],
     *,
     progress: Callable[[PlannerOutcome], None] | None = None,
+    fast: bool = False,
 ) -> list[PlannerOutcome]:
+    """Each case's plan. With `fast`, the find fast path's call instead (the find-request skill), its FindPlan made
+    into a plan as the assistant does it, with the language code detects (evals/find.py)."""
     outcomes = []
     for case in cases:
         started = time.perf_counter()
@@ -49,9 +60,9 @@ async def run(
             result = await router.generate(
                 Task.PLAN,
                 DataClass.SYNTHETIC,
-                planner_messages(case.text),
-                schema=RequestPlan,
-                max_tokens=PLAN_MAX_TOKENS,
+                find_messages(case.text) if fast else planner_messages(case.text),
+                schema=FindPlan if fast else RequestPlan,
+                max_tokens=FIND_MAX_TOKENS if fast else PLAN_MAX_TOKENS,
                 temperature=0.0,
             )
         except ProviderPolicyError:
@@ -61,10 +72,15 @@ async def run(
         except LLMError as exc:
             outcome = PlannerOutcome(case, None, "error", _ms(started), error=str(exc))
         else:
-            assert isinstance(result.parsed, RequestPlan)
+            if fast:
+                assert isinstance(result.parsed, FindPlan)
+                plan = as_plan(result.parsed, case.text, language_of(case.text))
+            else:
+                assert isinstance(result.parsed, RequestPlan)
+                plan = result.parsed
             outcome = PlannerOutcome(
                 case,
-                result.parsed,
+                plan,
                 "repaired" if result.repaired else "ok",
                 _ms(started),
                 result.prompt_tokens,

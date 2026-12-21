@@ -43,6 +43,19 @@ class RequestPlan(BaseModel):
     confidence: float = Field(ge=0, le=1)
 
 
+class FindPlan(BaseModel):
+    """What to search for, once code has recognised a find request (03 §3, the find fast path). Three of
+    RequestPlan's fields, so the model writes about a third as much: code supplies the intent, language and
+    sources. Every field is required, so Ollama's schema makes the model write each one: when they were optional,
+    it wrote only "{}" for 6 of 16 requests (evals/reports/find-igpu-ministral-3-8b-optional-fields.md)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    people: list[str] = Field(max_length=10)
+    time_phrase: str | None
+    keywords: list[str] = Field(max_length=8)
+
+
 class EmailDraft(BaseModel):
     """An email body. Recipients and subject are set by code, never by the model."""
 

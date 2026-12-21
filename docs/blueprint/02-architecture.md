@@ -374,8 +374,8 @@ src/m365_assistant/
 ├── agent/              the LangGraph agent; schemas.py and skills.py from Phase 0
 │   ├── assistant.py    one turn, or a click on a question's button: the thread per user and conversation, the time limit, fixed replies for failures, the checkpointer; the demo and real agents
 │   ├── graph.py        the graph: pre-router and planner, find, the "Which Ahmed?" question, the briefing
-│   ├── planner.py      the plan-request call
-│   ├── find.py, briefing.py   the Phase 1 workflows (draft and send, follow-ups and the tool loop come later)
+│   ├── planner.py      the plan-request call, and the shorter find-request call of the find fast path
+│   ├── find.py, briefing.py   the Phase 1 workflows (draft and send, follow-ups and the tool loop come later); find.py also decides which requests take the find fast path
 │   ├── triage.py       the inbox triage rules, shared by the triage job and the briefing
 │   ├── views.py        one "view" of a reply, which both the plain text and the card are drawn from
 │   ├── time_phrases.py "last week", "منذ يومين" and the like, as dates in the user's time zone
@@ -394,7 +394,8 @@ skills/                 one SKILL.md per job (see 03)
 evals/                  synthetic datasets and runners
 synthetic/              the demo company: people, mail, files, chats, calendar
 tests/                  unit, contract, integration, security
-scripts/                new_env.py; tenant_checks.py, the real-tenant checks in 04 §11; red_team.py, the red-team session (05 §16)
+scripts/                new_env.py; tenant_checks.py, the real-tenant checks in 04 §11; red_team.py, the red-team session (05 §16);
+                        start.ps1, which the logon task runs (07 §10); briefing_days.py, the briefing's exit check (07 §3)
 docker-compose.yml      PostgreSQL + pgvector on 127.0.0.1
 ```
 

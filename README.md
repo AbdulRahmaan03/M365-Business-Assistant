@@ -17,7 +17,7 @@ An AI assistant that lives in Microsoft Teams and works across your Outlook mail
 > - the checks on the real tenant, with results in [04 §11](docs/blueprint/04-microsoft-365-integration.md#11-real-tenant-checks-phase-1-day-1).
 > - a red-team session (17 December), after which the briefing removes hidden characters, keeps emails with instructions for AI away from the model, warns about outside senders using a colleague's or the company's name and about replies that go elsewhere, and drops a summary that names a day of the week the email doesn't ([report](evals/reports/red-team-2026-12.md)).
 >
-> Still open in Phase 1: five working days of on-time briefings, a live check that a different account is refused, and the speed target for "find". The design is in [`docs/blueprint`](docs/blueprint/), and the developer commands are in [AGENTS.md](AGENTS.md#commands).
+> Still open in Phase 1: five working days of on-time briefings (the run started on 21 December), a live check that a different account is refused, and the speed target for "find" in live use. A faster path for clear find requests, built on 21 December, halves the model's time ([report](evals/reports/find-igpu-ministral-3-8b.md)). The design is in [`docs/blueprint`](docs/blueprint/), and the developer commands are in [AGENTS.md](AGENTS.md#commands).
 
 ## What the first version does
 

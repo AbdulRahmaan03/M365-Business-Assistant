@@ -19,6 +19,7 @@ from pydantic import BaseModel
 from m365_assistant.agent import find, replies
 from m365_assistant.agent.assistant import Assistant, Reply, strict_serializer
 from m365_assistant.agent.graph import is_briefing_request
+from m365_assistant.agent.skills import load_skill
 from m365_assistant.config import DataClass
 from m365_assistant.graph import GraphError, SignInRequired, UserContext
 from m365_assistant.graph.mock import MockGraph
@@ -34,6 +35,11 @@ def plan(**fields: Any) -> str:
     base: dict[str, Any] = {"intent": "find", "language": "en", "people": [], "time_phrase": None,
                             "sources": ["mail"], "keywords": [], "target": None, "confidence": 0.9}  # fmt: skip
     return json.dumps({**base, **fields})
+
+
+def found(**fields: Any) -> str:
+    """The find fast path's reply (a FindPlan): what a recognised find request searches for."""
+    return json.dumps({"people": [], "time_phrase": None, "keywords": [], **fields})
 
 
 SUMMARY = json.dumps({"top_items": []})
@@ -124,11 +130,49 @@ def test_briefing_phrases() -> None:
     assert is_briefing_request(" Brief  me. ") and not is_briefing_request("brief me on the contract")
 
 
+# -- the find fast path ---------------------------------------------------------------------------------------------
+
+
+async def test_a_find_request_takes_the_fast_path(graph: MockGraph, omar: UserContext) -> None:
+    bot = make_bot(graph, [found(keywords=["forklift"])])
+    reply = await bot.say("Find the forklift emails", omar)
+    assert reply.kind == "results" and reply.text.startswith(f"{len(reply.data['results'])} emails found")
+    (call,) = bot.fast.calls
+    assert call[0].content == load_skill("find-request").body and call[1].content == "Find the forklift emails"
+    state = await bot.assistant.graph.aget_state({"configurable": {"thread_id": f"{omar.user_id}:{CHAT}"}})
+    assert state.values["plan"] == {"intent": "find", "language": "en", "people": [], "time_phrase": None,
+                                    "sources": ["mail"], "keywords": ["forklift"], "target": None,
+                                    "confidence": 0.9}  # fmt: skip
+
+
+async def test_the_fast_path_keeps_the_message_language_and_names_other_sources(
+    graph: MockGraph, omar: UserContext
+) -> None:
+    bot = make_bot(graph, [found(keywords=["الرافعة", "forklift"])])
+    reply = await bot.say("ابحث عن ملف الرافعة الشوكية", omar)
+    assert reply.language == "ar" and reply.kind == "results"
+    assert replies.OTHER_SOURCES_NOTE["ar"] in reply.data["notes"]  # «ملف» names files: Phase 1 searches mail
+
+
+async def test_a_bad_fast_reply_falls_back_to_the_planner(graph: MockGraph, omar: UserContext) -> None:
+    bot = make_bot(graph, ["not json", "still not json", plan(keywords=["forklift"])])
+    reply = await bot.say("Find the forklift emails", omar)
+    assert reply.kind == "results" and len(bot.fast.calls) == 3  # the call, its repair, then the planner
+    assert bot.fast.calls[2][0].content == load_skill("plan-request").body
+
+
+@pytest.mark.parametrize("text", ["Find a time with Ahmed next week", "Show me my day", "find it", "Where is Ahmed?"])
+async def test_other_requests_still_go_to_the_planner(graph: MockGraph, omar: UserContext, text: str) -> None:
+    bot = make_bot(graph, [plan(intent="other")])
+    await bot.say(text, omar)
+    assert bot.fast.calls[0][0].content == load_skill("plan-request").body
+
+
 # -- the clarifying question ----------------------------------------------------------------------------------------
 
 
 async def test_which_ahmed_then_the_answer(graph: MockGraph, omar: UserContext) -> None:
-    bot = make_bot(graph, [plan(people=["Ahmed"], keywords=["proposal"])])
+    bot = make_bot(graph, [found(people=["Ahmed"], keywords=["proposal"])])
     question = await bot.say("find the proposal from Ahmed", omar)
     assert question.kind == "question" and question.text.startswith('Which "Ahmed" do you mean?')
     assert [o["name"] for o in question.data["options"]] == ["Ahmed Al Mansoori", "Ahmed Saleh"]
@@ -140,7 +184,7 @@ async def test_which_ahmed_then_the_answer(graph: MockGraph, omar: UserContext) 
 
 
 async def test_a_new_request_replaces_the_question(graph: MockGraph, omar: UserContext) -> None:
-    bot = make_bot(graph, [plan(people=["Ahmed"], keywords=["proposal"]), plan(intent="other")])
+    bot = make_bot(graph, [found(people=["Ahmed"], keywords=["proposal"]), plan(intent="other")])
     await bot.say("find the proposal from Ahmed", omar)
     reply = await bot.say("what's the weather?", omar)
     assert reply.text == replies.NOT_YET["other"]["en"] and len(bot.fast.calls) == 2
@@ -149,7 +193,7 @@ async def test_a_new_request_replaces_the_question(graph: MockGraph, omar: UserC
 
 
 async def test_an_old_question_expires(graph: MockGraph, omar: UserContext) -> None:
-    bot = make_bot(graph, [plan(people=["Ahmed"], keywords=["proposal"]), plan(intent="other", confidence=0.2)])
+    bot = make_bot(graph, [found(people=["Ahmed"], keywords=["proposal"]), plan(intent="other", confidence=0.2)])
     await bot.say("find the proposal from Ahmed", omar)
     bot.clock.now += timedelta(minutes=16)
     reply = await bot.say("1", omar)
@@ -159,7 +203,7 @@ async def test_an_old_question_expires(graph: MockGraph, omar: UserContext) -> N
 async def test_questions_and_references_stay_with_their_user(
     graph: MockGraph, omar: UserContext, ahmed: UserContext
 ) -> None:
-    bot = make_bot(graph, [plan(people=["Ahmed"], keywords=["proposal"]), plan(intent="other", confidence=0.2)])
+    bot = make_bot(graph, [found(people=["Ahmed"], keywords=["proposal"]), plan(intent="other", confidence=0.2)])
     await bot.say("find the proposal from Ahmed", omar)
     other = await bot.say("1", ahmed)  # the same chat, another person: Omar's question isn't theirs
     assert other.text == replies.NOT_SURE["en"] and len(bot.fast.calls) == 2
@@ -168,7 +212,7 @@ async def test_questions_and_references_stay_with_their_user(
 
 
 async def test_references_continue_across_turns(graph: MockGraph, omar: UserContext) -> None:
-    bot = make_bot(graph, [plan(keywords=["forklift"]), plan(keywords=["proposal"])])
+    bot = make_bot(graph, [found(keywords=["forklift"]), found(keywords=["proposal"])])
     first = await bot.say("find forklift emails", omar)
     second = await bot.say("find proposals", omar)
     first_refs = {r["ref"] for r in first.data["results"]}
@@ -226,7 +270,7 @@ async def test_logs_never_hold_what_was_said(
     graph: MockGraph, omar: UserContext, caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     caplog.set_level(logging.DEBUG)
-    bot = make_bot(graph, [plan(people=["Hamad"], keywords=["SECRETWORD"]), plan(keywords=["forklift"])])
+    bot = make_bot(graph, [found(people=["Hamad"], keywords=["SECRETWORD"]), found(keywords=["forklift"])])
     await bot.say("find SECRETWORD from Hamad", omar)
 
     async def broken(*args: Any, **kwargs: Any) -> Any:
@@ -245,7 +289,7 @@ async def test_logs_never_hold_what_was_said(
 
 
 async def test_checkpoints_hold_plain_data(graph: MockGraph, omar: UserContext) -> None:
-    bot = make_bot(graph, [plan(people=["Ahmed"], keywords=["proposal"])])
+    bot = make_bot(graph, [found(people=["Ahmed"], keywords=["proposal"])])
     await bot.say("find the proposal from Ahmed", omar)
     await bot.say("brief me", omar)
     state = await bot.assistant.graph.aget_state({"configurable": {"thread_id": f"{omar.user_id}:{CHAT}"}})
@@ -280,7 +324,7 @@ def test_the_serializer_wont_rebuild_unknown_objects() -> None:
 
 
 async def test_a_button_answers_the_question_once(graph: MockGraph, omar: UserContext) -> None:
-    bot = make_bot(graph, [plan(people=["Ahmed"], keywords=["proposal"])])
+    bot = make_bot(graph, [found(people=["Ahmed"], keywords=["proposal"])])
     question = await bot.say("find the proposal from Ahmed", omar)
     assert question.data["heading"] == 'Which "Ahmed" do you mean?'
     assert question.data["labels"][0].startswith("Ahmed Al Mansoori")
@@ -296,7 +340,7 @@ async def test_a_button_answers_the_question_once(graph: MockGraph, omar: UserCo
 
 @pytest.mark.parametrize("case", ["out_of_range", "expired", "other_user", "no_question"])
 async def test_stale_buttons_only_say_so(graph: MockGraph, omar: UserContext, ahmed: UserContext, case: str) -> None:
-    bot = make_bot(graph, [plan(people=["Ahmed"], keywords=["proposal"])])
+    bot = make_bot(graph, [found(people=["Ahmed"], keywords=["proposal"])])
     if case != "no_question":
         await bot.say("find the proposal from Ahmed", omar)
     if case == "expired":

@@ -26,7 +26,7 @@ from m365_assistant.jobs import Jobs
 from m365_assistant.logging_setup import JsonFormatter
 from m365_assistant.teams import handlers
 from m365_assistant.tools.session import ToolSession
-from tests.unit.test_agent import make_bot, plan
+from tests.unit.test_agent import found, make_bot
 from tests.unit.test_teams_handlers import FakeContext
 
 MARK = "QZLEAK"
@@ -44,10 +44,10 @@ def cards(activity: Any) -> str:
 
 class Session:
     def __init__(self, graph: MockGraph, omar: UserContext) -> None:
-        plans = [
-            plan(people=["Ahmed"], keywords=["proposal"]),
-            plan(keywords=[f"{MARK}SUBJECT"]),
-            plan(keywords=[f"{MARK}AGAIN"]),
+        plans = [  # each "find ..." takes the find fast path
+            found(people=["Ahmed"], keywords=["proposal"]),
+            found(keywords=[f"{MARK}SUBJECT"]),
+            found(keywords=[f"{MARK}AGAIN"]),
         ]
         self.bot = make_bot(graph, plans, [summaries(), summaries()])
         self.store = MemoryStore([omar], clock=lambda: graph.now)

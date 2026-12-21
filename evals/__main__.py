@@ -3,6 +3,7 @@
     python -m evals check                            validate the datasets (no models needed)
     python -m evals build                            rebuild retrieval.jsonl from DemoCo's planted facts
     python -m evals run planner   [--model M] [--limit N] [--label L]
+    python -m evals run find      [--model M] [--limit N] [--label L]
     python -m evals run retrieval [--embed-model M | --no-dense] [--label L]
     python -m evals run drafting  [--model M] [--limit N] [--judge] [--label L]
     python -m evals run briefing  [--model M] [--limit N] [--label L]
@@ -28,7 +29,7 @@ from m365_assistant.config import REPO_ROOT, ConfigError, DataClass, Settings, l
 from m365_assistant.graph.mock import DEFAULT_PATH, MockGraph
 from m365_assistant.llm import LLMError, Task
 
-from . import briefing, datasets, drafting, models, planner, report, retrieval
+from . import briefing, datasets, drafting, find, models, planner, report, retrieval
 from .langsmith_sync import upload
 
 CACHE = REPO_ROOT / "runtime" / "evals"
@@ -125,6 +126,27 @@ async def run_planner(args: argparse.Namespace, settings: Settings) -> tuple[str
     meta |= {"Date": str(date.today()), "Took": f"{took / 60:.1f} min"}
     summary, rows = planner.score(outcomes), planner.rows(outcomes)
     markdown = report.planner_markdown(meta, summary, rows)
+    return markdown, summary, {"meta": meta, "summary": summary, "cases": rows, "model": model}
+
+
+async def run_find(args: argparse.Namespace, settings: Settings) -> tuple[str, dict[str, Any], dict[str, Any]]:
+    everything = datasets.load_planner()
+    cases = datasets.subset(everything, args.limit)
+    route = find.routing(everything, datasets.load_retrieval())  # code only, so always every case
+    model = args.model or settings.fast_model
+    async with httpx.AsyncClient() as client:
+        router = models.eval_router({Task.PLAN: await models.ollama_provider(client, settings, model)})
+        started = time.perf_counter()
+        fast, full = await find.run(
+            router, cases, progress=lambda name, o: progress(o.case.id, f"{name} {o.outcome}", o.total_ms)
+        )
+        took = time.perf_counter() - started
+        meta = {"Model": model, "Dataset": dataset_meta("planner.jsonl", len(cases), len(everything))}
+        meta |= await describe(client, settings)
+    meta |= {"Date": str(date.today()), "Took": f"{took / 60:.1f} min"}
+    results = await find.searches(MockGraph.load(), fast, full)
+    summary, rows = find.score(route, fast, full, results), find.rows(fast, full, results)
+    markdown = report.find_markdown(meta, summary, rows)
     return markdown, summary, {"meta": meta, "summary": summary, "cases": rows, "model": model}
 
 
@@ -242,6 +264,7 @@ def _brief_status(outcome: briefing.CaseOutcome) -> str:
 
 JOBS: dict[str, Callable[..., Any]] = {
     "planner": run_planner,
+    "find": run_find,
     "retrieval": run_retrieval,
     "drafting": run_drafting,
     "briefing": run_briefing,
@@ -289,7 +312,7 @@ def parser() -> argparse.ArgumentParser:
     runner = commands.add_parser("run", help="run one eval and write a report")
     runner.add_argument("job", choices=sorted(JOBS))
     runner.add_argument(
-        "--model", help="Ollama model (default: FAST_MODEL for planner, CHAT_MODEL for drafting and briefing)"
+        "--model", help="Ollama model (default: FAST_MODEL for planner and find, CHAT_MODEL for drafting and briefing)"
     )
     runner.add_argument("--embed-model", help="Ollama embedding model (default: EMBED_MODEL)")
     runner.add_argument("--no-dense", action="store_true", help="retrieval: search only, no embeddings")
