@@ -341,7 +341,7 @@ def choose_provider(task: Task, data: DataClass) -> LLMProvider:
 - **Fast model.** Planning, triage, extraction (`ministral-3:8b` for now).
 - **Chat model.** Answers, drafts, summaries, the tool loop (`ministral-3:8b`).
 - **Embeddings.** A separate embedding model (`bge-m3`).
-- **Memory use.** The model and the embedding model stay loaded (`OLLAMA_KEEP_ALIVE`): about 7.6 GB, that is 6.4 GB for `ministral-3:8b` on the integrated graphics (which share system memory) and 1.2 GB for `bge-m3`. Well within 32 GB.
+- **Memory use.** The model and the embedding model stay loaded for 10 hours after each call (`OLLAMA_KEEP_ALIVE`): about 7.6 GB, that is 6.4 GB for `ministral-3:8b` on the integrated graphics (which share system memory) and 1.2 GB for `bge-m3`. Well within 32 GB.
 - **Accounting.** Every call logs its task, model, prompt and output tokens, time to first token, total time and outcome, with no content. A weekly summary shows where time goes. In synthetic mode with cloud models it also tracks free-tier limits.
 
 **Phase 0 bake-off**

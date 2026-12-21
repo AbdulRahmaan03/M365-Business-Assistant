@@ -764,7 +764,7 @@ All settings come from `.env`, validated at start. The app refuses to start on a
 | `POSTGRES_PASSWORD` | – | The database owner, read by `docker compose` and used for migrations. `scripts/new_env.py` sets a random one |
 | `OLLAMA_BASE_URL` | `http://127.0.0.1:11434` | Must be local when `DATA_MODE=real` |
 | `CHAT_MODEL`, `FAST_MODEL`, `EMBED_MODEL` | from the bake-off | – |
-| `OLLAMA_NUM_CTX`, `OLLAMA_KEEP_ALIVE` | `8192`, `30m` | Set explicitly. Ollama's default context is small |
+| `OLLAMA_NUM_CTX`, `OLLAMA_KEEP_ALIVE` | `8192`, `10h` | Set explicitly. Ollama's default context is small. `10h` keeps the model loaded through the working day: with `30m`, the first find after a break waited about 74 s for a load ([07 §3](07-delivery-plan.md#3-phase-1--sign-in-graph-client-and-briefing-v1-needs-part-a)) |
 | `GEMINI_API_KEY`, `GROQ_API_KEY` | – | Allowed only when `DATA_MODE=synthetic` |
 | `LANGSMITH_TRACING`, `LANGSMITH_API_KEY`, `LANGSMITH_PROJECT` | – | When `DATA_MODE=real`, tracing must be off, or all three `LANGSMITH_HIDE_*` flags must be true |
 | `LANGSMITH_HIDE_INPUTS`, `LANGSMITH_HIDE_OUTPUTS`, `LANGSMITH_HIDE_METADATA` | `true` | See above |
