@@ -50,6 +50,35 @@ async def test_the_test_meeting_runs_only_when_asked(graph: MockGraph, omar: Use
     assert meeting.outcome == "pass" and "teams.microsoft.com" in meeting.detail
 
 
+async def test_only_runs_the_one_check_asked(graph: MockGraph, omar: UserContext) -> None:
+    """`--only batch` makes the three requests the user is told about before a real-tenant run, and nothing else."""
+    calls: list[str] = []
+
+    class Counting:
+        def __getattr__(self, name: str) -> Any:
+            return getattr(graph, name)
+
+        async def get(self, user: UserContext, path: str, **kwargs: Any) -> Any:
+            calls.append(f"GET {path}")
+            return await graph.get(user, path, **kwargs)
+
+        async def read_post(self, user: UserContext, path: str, body: Any) -> Any:
+            calls.append(f"POST {path} ({len(body['requests'])})")
+            return await graph.read_post(user, path, body)
+
+    results = await Checks(Counting(), omar, now=graph.now).run(only="batch")  # type: ignore[arg-type]
+    assert [c.row for c in results] == ["G51", "G7, G51"]
+    assert all(c.outcome == "pass" for c in results), tenant_checks.table(results)
+    assert calls == ["GET /me/messages", "POST /$batch (20)", "POST /$batch (5)"]
+
+
+async def test_only_takes_a_read_check(graph: MockGraph, omar: UserContext) -> None:
+    with pytest.raises(ValueError, match="online_meeting"):
+        await Checks(graph, omar, now=graph.now).run(only="online_meeting")
+    with pytest.raises(SystemExit):  # the write can't ride along with --only
+        await tenant_checks.main(["--only", "batch", "--create-test-meeting"])
+
+
 @pytest.mark.parametrize(
     ("link", "shape"),
     [

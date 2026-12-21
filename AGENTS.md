@@ -58,7 +58,7 @@ PowerShell, from the repository folder, with the virtual environment active (`.\
 | Database | `docker compose up -d db`, then `python -m m365_assistant.db migrate` |
 | Run the bot | `python -m m365_assistant` (listens on `127.0.0.1:3978`). With `DATA_MODE=real` it also serves the sign-in pages on `http://localhost:8000` and asks unknown users to sign in. Real mode refuses to start while a cloud AI key is set, in `.env` or in the Windows environment |
 | Agents Playground | Install once: `npm install --prefix runtime/playground @microsoft/m365agentsplayground@0.2.31 --save-exact --ignore-scripts`. Run: `node runtime/playground/node_modules/@microsoft/m365agentsplayground/cli.js -e http://127.0.0.1:3978/api/messages -c msteams --host 127.0.0.1 --disable-telemetry`, then open `http://127.0.0.1:56150` |
-| Real-tenant checks | `python scripts/tenant_checks.py`, with `DATA_MODE=real` and the pilot account signed in. It prints only results, status codes, counts and link hosts. `--create-test-meeting` adds G25, a write: run it only when the user agrees |
+| Real-tenant checks | `python scripts/tenant_checks.py`, with `DATA_MODE=real` and the pilot account signed in. It prints only results, status codes, counts and link hosts. `--create-test-meeting` adds G25, a write: run it only when the user agrees. `--only CHECK` runs one read check and nothing else, such as `--only batch` (three Graph requests) |
 | Tests | `python -m pytest` (unit, contract and security tests). `-m integration` needs the database; `-m ollama` needs Ollama and the database, and takes a few minutes on a CPU |
 | Lint | `python -m ruff check .` and `python -m ruff format --check .` |
 | Vulnerability scan | `pip-audit -r requirements-dev.lock --require-hashes --disable-pip` |

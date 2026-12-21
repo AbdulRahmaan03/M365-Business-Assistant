@@ -8,6 +8,9 @@ The one write, G25, creates a meeting with a Teams link and no attendees, tomorr
 `--create-test-meeting`, after the user has agreed. Deleting isn't in the pilot, so the user deletes that meeting
 in Outlook afterwards.
 
+`--only CHECK` runs one read check and nothing else, so a new check can run without repeating the others: for
+example `--only batch`, G51 and the briefing's Reply-To read, which makes three Graph requests.
+
 Needs DATA_MODE=real in `.env`, the database (`docker compose up -d db`), and a sign-in on this PC.
 """
 
@@ -32,6 +35,19 @@ from m365_assistant.security.links import is_allowed_link
 
 PDF_LIMIT = 2 * 1024 * 1024  # G34 converts files up to 2 MB
 CONVERTIBLE = (".docx", ".doc", ".pptx", ".xlsx", ".rtf")
+READS = (
+    "thread",
+    "attachments",
+    "instances",
+    "files",
+    "chat_search",
+    "planner",
+    "people",
+    "batch",
+    "inbox_delta",
+    "calendar_delta",
+    "links",
+)  # the read checks, in the order they run
 
 
 @dataclass(frozen=True)
@@ -84,24 +100,16 @@ class Checks:
     async def get(self, path: str, **params: str) -> dict[str, Any]:
         return await self.graph.get(self.user, path, params=params or None)
 
-    async def run(self, *, create_meeting: bool = False) -> list[Check]:
-        for check in (
-            self.thread,
-            self.attachments,
-            self.instances,
-            self.files,
-            self.chat_search,
-            self.planner,
-            self.people,
-            self.batch,
-            self.inbox_delta,
-            self.calendar_delta,
-            self.links,
-        ):
+    async def run(self, *, create_meeting: bool = False, only: str | None = None) -> list[Check]:
+        if only is not None and only not in READS:
+            raise ValueError(f"No read check called {only!r}.")
+        for name in (only,) if only else READS:
             try:
-                await check()
+                await getattr(self, name)()
             except GraphError as error:
-                self.add("-", check.__name__, "fail", status(error))
+                self.add("-", name, "fail", status(error))
+        if only:
+            return self.results  # one check and nothing else, so its requests are known before it runs
         self.add("G46, G47", "joined teams and channels", "skip", "Phase 4: needs Part B permissions, not granted yet")
         if create_meeting:
             try:
@@ -317,7 +325,10 @@ def table(results: list[Check]) -> str:
 async def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("--create-test-meeting", action="store_true", help="run G25: creates one meeting (a write)")
+    parser.add_argument("--only", choices=READS, help="run one read check and nothing else")
     args = parser.parse_args(argv)
+    if args.only and args.create_test_meeting:
+        parser.error("--only runs one read check: leave out --create-test-meeting")
 
     from m365_assistant.agent.assistant import postgres_pool
     from m365_assistant.config import DataClass, load_settings
@@ -342,7 +353,7 @@ async def main(argv: list[str]) -> int:
             return 2
         graph = GraphClient(token)
         try:
-            results = await Checks(graph, users[0]).run(create_meeting=args.create_test_meeting)
+            results = await Checks(graph, users[0]).run(create_meeting=args.create_test_meeting, only=args.only)
         finally:
             await graph.aclose()
     print(table(results))
