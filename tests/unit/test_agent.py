@@ -118,6 +118,37 @@ async def test_a_planned_briefing(graph: MockGraph, omar: UserContext) -> None:
     assert len(bot.chat.calls) == 1 and reply.data["summarised"] and len(reply.data["emails"]) == 5
 
 
+@pytest.mark.parametrize(
+    ("phrase", "language"),
+    [("yesterday's", "en"), ("tomorrow", "en"), ("next Monday", "en"), ("أمس", "ar"), ("بكرة", "ar")],
+)
+async def test_a_briefing_for_another_day_says_only_today_s_exists(
+    graph: MockGraph, omar: UserContext, phrase: str, language: str
+) -> None:
+    """22 December 2026: "Show yesterday's meetings" got today's card, with nothing to say it was today's."""
+    bot = make_bot(graph, [plan(intent="briefing", time_phrase=phrase, language=language)])
+    reply = await bot.say("show those meetings", omar)
+    assert reply.kind == "text" and reply.text == replies.OTHER_DAYS[language]
+    assert bot.chat.calls == []  # nothing prepared
+
+
+@pytest.mark.parametrize("text", ["What's on tomorrow?", "What meetings do I have tomorrow?", "اجتماعات الأمس"])
+async def test_a_briefing_for_another_day_is_seen_in_the_message(
+    graph: MockGraph, omar: UserContext, text: str
+) -> None:
+    """The planner often leaves the day out of its time phrase (22 December 2026, the local model)."""
+    bot = make_bot(graph, [plan(intent="briefing", time_phrase=None)])
+    reply = await bot.say(text, omar)
+    assert reply.kind == "text" and reply.text == replies.OTHER_DAYS["en"]
+
+
+@pytest.mark.parametrize("phrase", [None, "today", "this morning", "this week", "اليوم", "my day"])
+async def test_a_briefing_for_today_is_shown(graph: MockGraph, omar: UserContext, phrase: str | None) -> None:
+    bot = make_bot(graph, [plan(intent="briefing", time_phrase=phrase)])
+    reply = await bot.say("what does today look like?", omar)
+    assert reply.kind == "briefing"
+
+
 @pytest.mark.parametrize("text", ["Brief me!", "good   morning", "صباح الخير", "ملخص اليوم", "What's on my plate?"])
 async def test_briefing_phrases_skip_the_planner(graph: MockGraph, omar: UserContext, text: str) -> None:
     bot = make_bot(graph, [])

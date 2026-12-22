@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from scripts import briefing_days
-from scripts.briefing_days import Day, links, on_time, read_days, streak, table, wake_times
+from scripts.briefing_days import ByHand, Day, links, on_time, read_days, streak, table, wake_times
 
 DUBAI = ZoneInfo("Asia/Dubai")
 WEEKDAYS = frozenset(range(5))
@@ -147,6 +147,30 @@ async def test_read_days_prints_no_content() -> None:
     for content in ("Secret", "merger", "Omar", "ItemID"):
         assert content not in printed
     assert today >= date(2026, 12, 21)
+
+
+async def test_a_day_counted_by_hand() -> None:
+    """A day whose record was lost (22 December 2026) is counted from evidence kept elsewhere, and says so."""
+    conn = FakeConn(
+        {
+            "FROM users": [{"time_zone": "Asia/Dubai"}],
+            "FROM briefings": [
+                {"for_date": date(2026, 12, 22), "generated_at": at(22, 15, 42), "card": {"emails": []}},
+            ],
+            "FROM audit_log": [],
+        }
+    )
+    fixed = {date(2026, 12, 22): ByHand(at(22, 9, 2).time(), 2, 2, ("outlook.office365.com",), "the log says so")}
+    days, _ = await read_days(conn, uuid4(), date(2026, 12, 22), [at(22, 8, 59)], fixed)
+    day = days[0]
+    assert (day.ready, day.emails, day.linked, day.by_hand) == (at(22, 9, 2), 2, 2, "the log says so")
+    assert streak(days, WEEKDAYS, date(2026, 12, 22)) == 1
+    printed = table(days, WEEKDAYS)
+    assert "| Tue 22 Dec | 09:02 (by hand) | yes: 3 min after waking at 08:59 | 2 of 2 |" in printed
+    assert printed.endswith("Counted by hand:\n- Tue 22 Dec: the log says so")
+
+    unfixed, _ = await read_days(conn, uuid4(), date(2026, 12, 22), [at(22, 8, 59)])
+    assert unfixed[0].ready == at(22, 15, 42) and not unfixed[0].by_hand
 
 
 async def test_working_days_must_be_day_names() -> None:

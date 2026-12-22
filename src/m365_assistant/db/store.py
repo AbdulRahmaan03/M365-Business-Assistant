@@ -39,7 +39,7 @@ class Store(Protocol):
 
     async def save_briefing(
         self, user_id: UUID, for_date: date, data: dict[str, Any], expires_at: datetime
-    ) -> None: ...
+    ) -> bool: ...
 
     async def save_labels(self, user_id: UUID, labels: list[Label], expires_at: datetime) -> None: ...
 
@@ -78,13 +78,19 @@ class PostgresStore:
         )
         return dict(rows[0]["card"]) if rows else None
 
-    async def save_briefing(self, user_id: UUID, for_date: date, data: dict[str, Any], expires_at: datetime) -> None:
-        await self._run(
-            "INSERT INTO briefings (user_id, kind, for_date, card, expires_at) VALUES (%s, 'daily', %s, %s, %s) "
-            "ON CONFLICT (user_id, for_date) WHERE kind = 'daily' "
-            "DO UPDATE SET card = EXCLUDED.card, generated_at = now(), expires_at = EXCLUDED.expires_at",
-            (user_id, for_date, Jsonb(data), expires_at),
-        )
+    async def save_briefing(self, user_id: UUID, for_date: date, data: dict[str, Any], expires_at: datetime) -> bool:
+        """Keep a day's briefing, unless one is kept for that day already: another replaces it only once it has
+        expired. Returns whether this one was kept. (On 22 December 2026 a briefing asked for in chat replaced the
+        morning's, and with it the record of when that one was ready.)"""
+        async with self._pool.connection() as conn:
+            cursor = await conn.execute(
+                "INSERT INTO briefings (user_id, kind, for_date, card, expires_at) VALUES (%s, 'daily', %s, %s, %s) "
+                "ON CONFLICT (user_id, for_date) WHERE kind = 'daily' "
+                "DO UPDATE SET card = EXCLUDED.card, generated_at = now(), expires_at = EXCLUDED.expires_at "
+                "WHERE briefings.expires_at <= now()",
+                (user_id, for_date, Jsonb(data), expires_at),
+            )
+            return cursor.rowcount == 1
 
     async def save_labels(self, user_id: UUID, labels: list[Label], expires_at: datetime) -> None:
         if not labels:
@@ -157,8 +163,12 @@ class MemoryStore:
             return None
         return json.loads(json.dumps(found[0]))  # a copy, as the database would give
 
-    async def save_briefing(self, user_id: UUID, for_date: date, data: dict[str, Any], expires_at: datetime) -> None:
+    async def save_briefing(self, user_id: UUID, for_date: date, data: dict[str, Any], expires_at: datetime) -> bool:
+        found = self.briefings.get((user_id, for_date))
+        if found is not None and found[1] > self.clock():
+            return False
         self.briefings[(user_id, for_date)] = (json.loads(json.dumps(data)), expires_at)
+        return True
 
     async def save_labels(self, user_id: UUID, labels: list[Label], expires_at: datetime) -> None:
         for label in labels:

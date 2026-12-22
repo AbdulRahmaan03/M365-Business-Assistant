@@ -7,6 +7,9 @@ whether each has a link the allow-list accepts, and when the assistant started (
 assistant keeps running while the PC sleeps, so it also reads when Windows woke, from the System log's wake events
 (only their times). It prints dates, times, counts and link hosts: never a subject, a name or a summary. Meetings
 aren't stored: they are read again from Graph when the briefing is shown, with the links checked in 04 §11 (I5).
+
+A day whose record was lost to a bug is counted by hand (BY_HAND), from evidence kept elsewhere, and the table says
+so. The pilot has one user, and only then are those days used.
 """
 
 from __future__ import annotations
@@ -35,6 +38,29 @@ GOAL = 5
 
 
 @dataclass(frozen=True)
+class ByHand:
+    """A day counted by hand: its record in the database was lost, and the evidence is kept elsewhere."""
+
+    ready: time  # local
+    emails: int
+    linked: int
+    hosts: tuple[str, ...]
+    why: str
+
+
+BY_HAND = {
+    date(2026, 12, 22): ByHand(
+        time(9, 2),
+        2,
+        2,
+        ("outlook.office365.com",),
+        'kept at 09:02 (the log: "Briefing ready: 2 meetings, 2 emails"), with 2 of 2 emails linked at the 11:55 '
+        "check. A briefing asked for in chat at 15:42 replaced its record: a bug, fixed that day (07 §3)",
+    ),
+}
+
+
+@dataclass(frozen=True)
 class Day:
     day: date
     ready: datetime | None  # local time
@@ -43,6 +69,7 @@ class Day:
     linked: int = 0
     hosts: frozenset[str] = frozenset()
     wakes: tuple[datetime, ...] = ()  # when Windows woke from sleep that day, local time
+    by_hand: str = ""  # why the day is counted by hand (BY_HAND), or empty
 
 
 def on_time(ready: datetime | None, starts: tuple[datetime, ...], wakes: tuple[datetime, ...] = ()) -> tuple[bool, str]:
@@ -112,21 +139,24 @@ def table(days: list[Day], working_days: frozenset[int]) -> str:
         if day.day.weekday() not in working_days and day.ready is None:
             continue
         good, why = on_time(day.ready, day.starts, day.wakes)
-        kept = f"{day.ready:%H:%M}" if day.ready else "–"
+        kept = f"{day.ready:%H:%M}{' (by hand)' if day.by_hand else ''}" if day.ready else "–"
         mark = "yes" if good else "**no**"
         linked = f"{day.linked} of {day.emails}" if day.ready else "–"
         hosts = ", ".join(sorted(day.hosts)) or "–"
         rows.append(f"| {day.day:%a %d %b} | {kept} | {mark}: {why} | {linked} | {hosts} |")
-    return "\n".join(rows)
+    notes = [f"- {day.day:%a %d %b}: {day.by_hand}" for day in days if day.by_hand]
+    return "\n".join(rows + (["", "Counted by hand:", *notes] if notes else []))
 
 
 def all_days(since: date, today: date) -> list[date]:
     return [since + timedelta(days=n) for n in range((today - since).days + 1)]
 
 
-async def read_days(conn: Any, user_id: Any, since: date, wakes: Sequence[datetime] = ()) -> tuple[list[Day], date]:
-    """One user's days, from the database (rows as dicts), with Windows' wake times: every query here filters by
-    that user, except the start rows, which belong to no user."""
+async def read_days(
+    conn: Any, user_id: Any, since: date, wakes: Sequence[datetime] = (), by_hand: dict[date, ByHand] | None = None
+) -> tuple[list[Day], date]:
+    """One user's days, from the database (rows as dicts), with Windows' wake times and the days counted by hand:
+    every query here filters by that user, except the start rows, which belong to no user."""
     zone_row = await (await conn.execute("SELECT time_zone FROM users WHERE id = %s", (user_id,))).fetchone()
     zone = ZoneInfo(zone_row["time_zone"] if zone_row else "Asia/Dubai")
     today = datetime.now(zone).date()
@@ -151,6 +181,11 @@ async def read_days(conn: Any, user_id: Any, since: date, wakes: Sequence[dateti
     for day in all_days(since, today):
         that_day = tuple(sorted(s for s in starts if s.date() == day))
         woke_that_day = tuple(sorted(w for w in woke if w.date() == day))
+        if fixed := (by_hand or {}).get(day):
+            ready = datetime.combine(day, fixed.ready, zone)
+            hosts = frozenset(fixed.hosts)
+            days.append(Day(day, ready, that_day, fixed.emails, fixed.linked, hosts, woke_that_day, fixed.why))
+            continue
         row = by_day.get(day)
         if row is None:
             days.append(Day(day, None, that_day, wakes=woke_that_day))
@@ -183,9 +218,10 @@ async def main(argv: list[str]) -> int:
         if not users:
             print("No signed-in users in the database.", file=sys.stderr)
             return 2
+        by_hand = BY_HAND if len(users) == 1 else {}  # the pilot's user's days
         for number, user in enumerate(users, 1):
             async with pool.connection() as conn:
-                days, today = await read_days(conn, user.user_id, args.since, wakes)
+                days, today = await read_days(conn, user.user_id, args.since, wakes, by_hand)
             print(f"User {number} of {len(users)}, today {today:%a %d %b}:\n")
             print(table(days, working))
             done = streak(days, working, today)

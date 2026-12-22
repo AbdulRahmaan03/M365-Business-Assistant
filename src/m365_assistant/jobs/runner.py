@@ -139,7 +139,9 @@ class Jobs:
         if not made.summarised:
             log.info("Briefing not kept: no summaries yet, trying again next tick")
             return False
-        await briefing_workflow.keep(self.store, session, made, language, self.keep_days)
+        if not await briefing_workflow.keep(self.store, session, made, language, self.keep_days):
+            log.info("Briefing not kept: one was kept meanwhile, asked for in chat")
+            return False
         log.info("Briefing ready: %s meetings, %s emails", len(made.meetings), len(made.emails))
         return True
 

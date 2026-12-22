@@ -48,6 +48,14 @@ NO_ACCESS = {
     "ar": "ليست لديك صلاحية للوصول إلى ذلك في Microsoft 365.",
 }
 
+# A briefing asked for another day ("yesterday's meetings", «اجتماعات بكرة»): only today's exists until meeting prep.
+OTHER_DAYS = {
+    "en": 'For now I can only show today\'s briefing: say "brief me". Meetings on other days come with meeting prep '
+    "in a later version.",
+    "ar": 'حاليًا أستطيع عرض ملخص اليوم فقط: اكتب "ملخص يومي". اجتماعات الأيام الأخرى ستأتي مع التحضير للاجتماعات '
+    "في إصدار لاحق.",
+}
+
 # Requests a later phase handles (07): what the user can do instead.
 NOT_YET = {
     "meeting_prep": {

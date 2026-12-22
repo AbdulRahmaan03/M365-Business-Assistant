@@ -9,7 +9,9 @@ since the start of the previous working day counts. Important ones come first, t
 
 The background job prepares the briefing at BRIEFING_PREPARE_AT (07:00 by default) and keeps it, with its
 summaries, for the rest of the day. "Brief me" shows the kept one with the calendar read again (06 §3), or makes a
-new one.
+new one. The day's kept briefing is never replaced: asked for in the other language, a briefing is made for that
+reply and not kept. (On 22 December 2026 one asked for in chat replaced the morning's: its emails, and the record of
+when it was ready.)
 
 Code adds warnings the model can't remove (05 S4), each with a ⚠:
 
@@ -192,21 +194,23 @@ async def todays(
     A new one is kept for the rest of the day, but only with its summaries: without them it's worth redoing."""
     style = (await session.style()).in_language(language)
     today = style.today()
+    found = None
     if store is not None:
         found = await store.briefing(session.user.user_id, today)
         if found is not None and found.get("language") == language:
             return await from_stored(session, found, language)
     made = await prepare(session, router, data, language, deadline=deadline)
-    if store is not None and made.summarised:
+    if store is not None and found is None and made.summarised:  # never over the day's kept one
         await keep(store, session, made, language, keep_days)
     return made
 
 
-async def keep(store: Store, session: ToolSession, made: Briefing, language: Language, keep_days: int) -> None:
-    """Store a briefing's emails and summaries (05 §11: 14 days at most). Meetings are read again when shown."""
+async def keep(store: Store, session: ToolSession, made: Briefing, language: Language, keep_days: int) -> bool:
+    """Store a briefing's emails and summaries (05 §11: 14 days at most). Meetings are read again when shown.
+    Returns False when the day has a kept briefing already: it stays."""
     kept = {"language": language, "name": made.name, "summarised": made.summarised, "emails": made.emails}
     until = session.now() + timedelta(days=keep_days)
-    await store.save_briefing(session.user.user_id, date.fromisoformat(made.for_date), kept, until)
+    return await store.save_briefing(session.user.user_id, date.fromisoformat(made.for_date), kept, until)
 
 
 async def from_stored(session: ToolSession, kept: dict[str, Any], language: Language) -> Briefing:

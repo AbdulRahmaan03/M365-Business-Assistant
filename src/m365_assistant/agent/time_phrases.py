@@ -119,10 +119,11 @@ _EASTERN_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "012
 _PUNCTUATION = re.compile(r"[^\w\s/\-]")
 _FILLER = re.compile(r"^(?:in|on|during|for|over|from|within|at|the|في|خلال|يوم|ب)\s+")
 _ORDINAL = re.compile(r"\b(\d{1,2})(?:st|nd|rd|th)\b")
+_POSSESSIVE = re.compile(r"(?<=\w)['\u2019]s\b")  # "yesterday's meetings", "last week's report"
 
 
 def normalise(phrase: str) -> str:
-    text = _DIACRITICS.sub("", phrase.casefold()).translate(_EASTERN_DIGITS)
+    text = _POSSESSIVE.sub("", _DIACRITICS.sub("", phrase.casefold()).translate(_EASTERN_DIGITS))
     text = text.replace("أ", "ا").replace("إ", "ا").replace("آ", "ا").replace("ى", "ي").replace("ة", "ه")
     text = _ORDINAL.sub(r"\1", _PUNCTUATION.sub(" ", text))
     return " ".join(text.split())
@@ -167,6 +168,45 @@ def _without_prefixes(word: str) -> list[str]:
     while len(forms) < 3 and forms[-1][:1] in _PREFIXES and len(forms[-1]) >= 4:
         forms.append(forms[-1][1:])
     return forms + ["ال" + form[2:] for form in forms if form.startswith("لل")]
+
+
+_DAY_WORDS = TODAY | YESTERDAY | BEFORE_YESTERDAY | TOMORROW | AFTER_TOMORROW
+_QUALIFIED = re.compile(rf"(?:{THIS}|{LAST}|{NEXT})")
+
+
+def days_asked(text: str, today: date) -> list[DateRange]:
+    """The days a request names in its running text, as the planner often leaves them out of its time phrase
+    ("What's on tomorrow?", «اجتماعات الأمس»): words for a day near today, days of the week, and "next week" or
+    "last Thursday". Months and short forms don't count here: "may", "sat" and "sun" are ordinary words too."""
+    words = normalise(text).split()
+    used: set[int] = set()
+    found: list[DateRange] = []
+    for size in (4, 3, 2, 1):  # longest first: "the day before yesterday" isn't also "yesterday"
+        for start in range(len(words) - size + 1):
+            span = set(range(start, start + size))
+            if span & used:
+                continue
+            phrase = _day_phrase(words[start : start + size])
+            if phrase and (dates := parse_time_phrase(phrase, today, prefer="future")) is not None:
+                found.append(dates)
+                used |= span
+    return found
+
+
+def _day_phrase(words: list[str]) -> str | None:
+    """The words as a phrase the parser reads, if they name a day: a day word, a day of the week (Arabic one-letter
+    prefixes taken off), or a week or weekday with "this", "last" or "next" on either side (Arabic puts it after)."""
+    phrase = " ".join(words)
+    if phrase in _DAY_WORDS:
+        return phrase
+    if len(words) == 1:
+        return next((form for form in _without_prefixes(phrase) if form in TEXT_WEEKDAYS or form in _DAY_WORDS), None)
+    if len(words) == 2:
+        named = {"week", "الاسبوع", *TEXT_WEEKDAYS}
+        first, second = words
+        if (first in named and _QUALIFIED.fullmatch(second)) or (second in named and _QUALIFIED.fullmatch(first)):
+            return phrase
+    return None
 
 
 def means_latest(phrase: str | None) -> bool:

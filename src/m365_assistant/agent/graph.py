@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Literal, TypedDict
 
 from langgraph.checkpoint.base import BaseCheckpointSaver
@@ -37,6 +37,7 @@ from . import find as find_workflow
 from . import replies
 from .planner import plan_find, plan_request, unclear
 from .schemas import RequestPlan
+from .time_phrases import days_asked, parse_time_phrase
 from .views import view_text
 
 # Said without a model call (06 §8): normalised to lower case, single spaces and no end punctuation.
@@ -91,6 +92,15 @@ def is_briefing_request(text: str) -> bool:
     return " ".join(text.casefold().split()).rstrip(" .!?؟،") in BRIEFING_PHRASES
 
 
+def another_day(phrase: str | None, message: str, today: date) -> bool:
+    """A briefing asked for a day that isn't today ("yesterday's meetings", «بكرة»). Only today's exists until meeting
+    prep (Phase 2), and showing it without a word answered another question (22 December 2026). The planner often
+    leaves the day out of its time phrase ("What's on tomorrow?"), so the message's own words count too."""
+    planned = parse_time_phrase(phrase, today, prefer="future")
+    asked = ([planned] if planned is not None else []) + days_asked(message, today)
+    return any(not dates.start <= today <= dates.end for dates in asked)
+
+
 def reply(kind: str, text: str, **data: Any) -> dict[str, Any]:
     return {"kind": kind, "text": text, "data": data}
 
@@ -121,6 +131,8 @@ async def understand(
     if unclear(plan):
         return Command(goto=END, update={**update, "reply": reply("text", replies.NOT_SURE[language])})
     if plan.intent == "briefing":
+        if another_day(plan.time_phrase, state["message"], (await context.session.style()).today()):
+            return Command(goto=END, update={**update, "reply": reply("text", replies.OTHER_DAYS[language])})
         return Command(goto="briefing", update=update)
     if plan.intent in FIND_INTENTS:
         return Command(goto="find_prepare", update=update)

@@ -435,6 +435,7 @@ A blocked draft never reaches an approval card (the draft check, [05 §5](05-sec
 |---|---|
 | `help` | What the assistant can do, with example prompts. In Phase 1 the help card says what works now (brief me, find) and what comes next |
 | `brief me`, `good morning` | Today's briefing |
+| `yesterday's meetings`, `what's on tomorrow?` | Until meeting prep: "For now I can only show today's briefing", rather than today's card for another day's question |
 | `prep my next meeting`, `prepare me for tomorrow` | Meeting prep cards |
 | `find …` | Results card (plain text until Phase 1 task 7) |
 | `follow-ups`, `what did I promise`, `who hasn't replied` | Follow-ups card |

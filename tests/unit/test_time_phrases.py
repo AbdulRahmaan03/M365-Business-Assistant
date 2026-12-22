@@ -9,6 +9,7 @@ import pytest
 from m365_assistant.agent.time_phrases import (
     DateRange,
     asks_for_latest,
+    days_asked,
     days_named,
     days_not_in,
     drop_latest,
@@ -30,6 +31,10 @@ def d(day: int, month: int = 12, year: int = 2026) -> date:
         ("today", d(14), d(14)),
         ("this morning", d(14), d(14)),
         ("yesterday", d(13), d(13)),
+        ("yesterday's", d(13), d(13)),  # "Show yesterday's meetings" (22 December 2026)
+        ("Yesterday\u2019s", d(13), d(13)),
+        ("today's", d(14), d(14)),
+        ("last week's", d(7), d(13)),
         ("the day before yesterday", d(12), d(12)),
         ("tomorrow", d(15), d(15)),
         ("this week", d(14), d(20)),
@@ -160,6 +165,34 @@ def test_arabic_weekdays(phrase: str, start: date, end: date) -> None:
 )
 def test_phrases_it_doesnt_understand(phrase: str | None) -> None:
     assert parse_time_phrase(phrase, MONDAY) is None
+
+
+@pytest.mark.parametrize(
+    ("text", "days"),
+    [
+        ("What's on tomorrow?", [(d(15), d(15))]),
+        ("Show yesterday's meetings", [(d(13), d(13))]),
+        ("Brief me for the day before yesterday", [(d(12), d(12))]),  # not also "yesterday"
+        ("What's on my calendar today?", [(d(14), d(14))]),
+        ("meetings next week", [(d(21), d(27))]),
+        ("last Thursday", [(d(10), d(10))]),
+        ("on Thursday", [(d(17), d(17))]),  # looking ahead: meetings
+        ("ما هي اجتماعات الأمس؟", [(d(13), d(13))]),
+        ("وش عندي بكرة", [(d(15), d(15))]),
+        ("وبكرة", [(d(15), d(15))]),  # with a one-letter prefix
+        ("يوم الخميس", [(d(17), d(17))]),
+        ("الخميس الجاي", [(d(17), d(17))]),
+        ("اجتماعات الأسبوع القادم", [(d(21), d(27))]),
+        # Months and short forms are ordinary words too.
+        ("May I see my day?", []),
+        ("Sat down, brief me", []),
+        ("Brief me on the March numbers", []),
+        ("what does my day look like?", []),
+    ],
+)
+def test_days_a_request_names(text: str, days: list[tuple[date, date]]) -> None:
+    """22 December 2026: the planner left "tomorrow" out of its time phrase for "What's on tomorrow?"."""
+    assert days_asked(text, MONDAY) == [DateRange(start, end) for start, end in days]
 
 
 def test_normalising_arabic_and_digits() -> None:

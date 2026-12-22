@@ -38,10 +38,15 @@ async def test_the_store_keeps_users_apart(dbs: Databases) -> None:
         users = {user.oid: user for user in await store.users()}
         assert {"oid-alice", "oid-bob"} <= set(users) and users["oid-alice"].user_id == alice
 
-        await store.save_briefing(alice, DAY, {"language": "en", "emails": [{"id": "E1"}]}, NOW + timedelta(days=14))
-        await store.save_briefing(alice, DAY, {"language": "ar", "emails": []}, NOW + timedelta(days=14))  # replaced
-        assert await store.briefing(alice, DAY) == {"language": "ar", "emails": []}
+        first = {"language": "en", "emails": [{"id": "E1"}]}
+        assert await store.save_briefing(alice, DAY, first, NOW + timedelta(days=14))
+        assert not await store.save_briefing(alice, DAY, {"language": "ar", "emails": []}, NOW + timedelta(days=14))
+        assert await store.briefing(alice, DAY) == first  # the day's first stays (22 December 2026)
         assert await store.briefing(bob, DAY) is None
+        assert await store.save_briefing(bob, DAY, {"language": "en", "emails": []}, NOW - timedelta(days=1))
+        assert await store.save_briefing(bob, DAY, {"language": "ar", "emails": []}, NOW + timedelta(days=14))
+        assert await store.briefing(bob, DAY) == {"language": "ar", "emails": []}  # an expired one is replaced
+        assert await store.briefing(alice, DAY) == first
 
         label = Label("m1", True, 2, "to_you", NOW)
         await store.save_labels(alice, [label, Label("m2", False, 0, "read", NOW)], NOW + timedelta(days=14))

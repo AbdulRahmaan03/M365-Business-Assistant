@@ -205,9 +205,45 @@ async def test_the_briefing_is_prepared_once_and_reused(graph: MockGraph, omar: 
 async def test_a_briefing_in_another_language_is_made_fresh(graph: MockGraph, omar: UserContext) -> None:
     jobs = jobs_for(graph, omar, SUMMARY, SUMMARY)
     await jobs.brief(jobs.session_for(omar))
+    kept = await jobs.store.briefing(omar.user_id, date(2027, 1, 21))
     fresh = ToolSession(omar, graph, now=lambda: graph.now)
     shown = await briefing.todays(fresh, jobs.router, DataClass.SYNTHETIC, "ar", deadline=1e12, store=jobs.store)
     assert shown.text.startswith("صباح الخير")
+    # The morning's stays kept (22 December 2026: an Arabic request had replaced it, and its time with it).
+    assert await jobs.store.briefing(omar.user_id, date(2027, 1, 21)) == kept
+
+
+async def test_a_kept_briefing_is_never_replaced(graph: MockGraph, omar: UserContext) -> None:
+    jobs = jobs_for(graph, omar, SUMMARY)
+    session = jobs.session_for(omar)
+    assert await jobs.brief(session) is True
+    today = date(2027, 1, 21)
+    kept = await jobs.store.briefing(omar.user_id, today)
+    other = briefing.Briefing("", [], [], True, {}, today.isoformat(), "Omar")
+    assert await briefing.keep(jobs.store, session, other, "ar", 14) is False
+    assert await jobs.store.briefing(omar.user_id, today) == kept
+
+
+async def test_the_job_keeps_a_briefing_asked_for_meanwhile(
+    graph: MockGraph, omar: UserContext, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A briefing asked for in chat while the job prepares one is kept first: the job's isn't kept over it."""
+    jobs = jobs_for(graph, omar, SUMMARY)
+    session = jobs.session_for(omar)
+    today = date(2027, 1, 21)
+    prepare = briefing.prepare
+
+    async def asked_meanwhile(*args: Any, **kwargs: Any) -> briefing.Briefing:
+        made = await prepare(*args, **kwargs)
+        chat = briefing.Briefing("", [], [], True, {}, today.isoformat(), "Omar")
+        assert await briefing.keep(jobs.store, session, chat, "en", 14)
+        return made
+
+    monkeypatch.setattr(briefing, "prepare", asked_meanwhile)
+    with caplog.at_level(logging.INFO):
+        assert await jobs.brief(session) is False
+    assert (await jobs.store.briefing(omar.user_id, today) or {})["emails"] == []  # the chat's stays
+    assert "one was kept meanwhile" in caplog.text and "Briefing ready" not in caplog.text
 
 
 async def test_no_briefing_before_the_time_or_without_summaries(graph: MockGraph, omar: UserContext) -> None:
