@@ -1,17 +1,22 @@
-"""The Phase 1 exit check for the daily briefing (07 §3): was it ready by 07:30, or soon after the assistant started,
-on five working days in a row? `python scripts/briefing_days.py [--since 2026-12-21] [--working-days mon,tue,...]`.
+"""The Phase 1 exit check for the daily briefing (07 §3): was it ready by 07:30, or soon after the PC was back (the
+assistant started, or Windows woke from sleep), on five working days in a row?
+`python scripts/briefing_days.py [--since 2026-12-21] [--working-days mon,tue,...]`.
 
-It reads the local database only, one user at a time: when each day's briefing was kept, how many emails it holds and
-whether each has a link the allow-list accepts, and when the assistant started (the audit log's `startup` rows). It
-prints dates, times, counts and link hosts: never a subject, a name or a summary. Meetings aren't stored: they are
-read again from Graph when the briefing is shown, with the links checked in 04 §11 (I5).
+It reads the local database, one user at a time: when each day's briefing was kept, how many emails it holds and
+whether each has a link the allow-list accepts, and when the assistant started (the audit log's `startup` rows). The
+assistant keeps running while the PC sleeps, so it also reads when Windows woke, from the System log's wake events
+(only their times). It prints dates, times, counts and link hosts: never a subject, a name or a summary. Meetings
+aren't stored: they are read again from Graph when the briefing is shown, with the links checked in 04 §11 (I5).
 """
 
 from __future__ import annotations
 
 import argparse
 import asyncio
+import re
+import subprocess
 import sys
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from typing import Any
@@ -22,7 +27,9 @@ from m365_assistant.security.links import is_allowed_link
 
 READY_BY = time(7, 30)
 PREPARE_FROM = time(7, 0)  # the job's BRIEFING_PREPARE_AT
-AFTER_START = timedelta(minutes=15)  # a PC that starts at 08:15 counts if its briefing is kept by 08:30
+AFTER_START = timedelta(minutes=15)  # a PC that starts (or wakes) at 08:15 counts if its briefing is kept by 08:30
+WAKE_QUERY = "*[System[Provider[@Name='Microsoft-Windows-Power-Troubleshooter'] and (EventID=1)]]"
+_SYSTEM_TIME = re.compile(r"<TimeCreated SystemTime='(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d+))?Z'")
 DAY_NAMES = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 GOAL = 5
 
@@ -35,19 +42,45 @@ class Day:
     emails: int = 0
     linked: int = 0
     hosts: frozenset[str] = frozenset()
+    wakes: tuple[datetime, ...] = ()  # when Windows woke from sleep that day, local time
 
 
-def on_time(ready: datetime | None, starts: tuple[datetime, ...]) -> tuple[bool, str]:
-    """Ready by 07:30, or within 15 minutes of a start after 07:00 (the catch-up on start, 02 D14)."""
+def on_time(ready: datetime | None, starts: tuple[datetime, ...], wakes: tuple[datetime, ...] = ()) -> tuple[bool, str]:
+    """Ready by 07:30, or within 15 minutes of the PC being back after 07:00: the assistant started (the catch-up on
+    start, 02 D14), or Windows woke from sleep with the assistant still running."""
     if ready is None:
         return False, "no briefing"
     if ready.time() <= READY_BY:
         return True, "by 07:30"
-    before = [start for start in starts if start <= ready]
-    if before and max(before).time() >= PREPARE_FROM and ready - max(before) <= AFTER_START:
-        start = max(before)
-        return True, f"{(ready - start).seconds // 60} min after the start at {start:%H:%M}"
+    before = [(at, "the start") for at in starts if at <= ready] + [(at, "waking") for at in wakes if at <= ready]
+    if before:
+        at, what = max(before)
+        if at.time() >= PREPARE_FROM and ready - at <= AFTER_START:
+            when = "after the start" if what == "the start" else "after waking"
+            return True, f"{(ready - at).seconds // 60} min {when} at {at:%H:%M}"
     return False, "late"
+
+
+def wake_times(xml: str) -> list[datetime]:
+    """When Windows woke from sleep, in UTC, from `wevtutil` XML: only each event's time is read."""
+    return [
+        datetime.fromisoformat(f"{stamp}.{(fraction or '0')[:6]:0<6}+00:00")
+        for stamp, fraction in _SYSTEM_TIME.findall(xml)
+    ]
+
+
+def read_wakes(since: datetime) -> list[datetime]:
+    """Windows' wake events since `since` (the System log, readable without admin rights). None off Windows."""
+    if sys.platform != "win32":
+        return []
+    command = ["wevtutil", "qe", "System", f"/q:{WAKE_QUERY}", "/f:xml", "/c:500", "/rd:true"]
+    try:
+        # A fixed command with no outside input; wevtutil ships with Windows.
+        found = subprocess.run(command, capture_output=True, text=True, timeout=30, check=True)  # noqa: S603
+    except (OSError, subprocess.SubprocessError):
+        print("Couldn't read Windows' wake times, so only the assistant's starts count.", file=sys.stderr)
+        return []
+    return [at for at in wake_times(found.stdout) if at >= since]
 
 
 def links(emails: list[dict[str, Any]]) -> tuple[int, int, frozenset[str]]:
@@ -63,7 +96,7 @@ def streak(days: list[Day], working_days: frozenset[int], today: date) -> int:
     for day in sorted(days, key=lambda d: d.day, reverse=True):
         if day.day.weekday() not in working_days:
             continue
-        good, _ = on_time(day.ready, day.starts)
+        good, _ = on_time(day.ready, day.starts, day.wakes)
         if good and day.linked == day.emails:
             count += 1
         elif day.day == today and day.ready is None:
@@ -78,7 +111,7 @@ def table(days: list[Day], working_days: frozenset[int]) -> str:
     for day in days:
         if day.day.weekday() not in working_days and day.ready is None:
             continue
-        good, why = on_time(day.ready, day.starts)
+        good, why = on_time(day.ready, day.starts, day.wakes)
         kept = f"{day.ready:%H:%M}" if day.ready else "–"
         mark = "yes" if good else "**no**"
         linked = f"{day.linked} of {day.emails}" if day.ready else "–"
@@ -91,9 +124,9 @@ def all_days(since: date, today: date) -> list[date]:
     return [since + timedelta(days=n) for n in range((today - since).days + 1)]
 
 
-async def read_days(conn: Any, user_id: Any, since: date) -> tuple[list[Day], date]:
-    """One user's days, from the database (rows as dicts): every query here filters by that user, except the start
-    rows, which belong to no user."""
+async def read_days(conn: Any, user_id: Any, since: date, wakes: Sequence[datetime] = ()) -> tuple[list[Day], date]:
+    """One user's days, from the database (rows as dicts), with Windows' wake times: every query here filters by
+    that user, except the start rows, which belong to no user."""
     zone_row = await (await conn.execute("SELECT time_zone FROM users WHERE id = %s", (user_id,))).fetchone()
     zone = ZoneInfo(zone_row["time_zone"] if zone_row else "Asia/Dubai")
     today = datetime.now(zone).date()
@@ -112,17 +145,20 @@ async def read_days(conn: Any, user_id: Any, since: date) -> tuple[list[Day], da
         )
     ).fetchall()
     starts = [row["at"].astimezone(zone) for row in started]
+    woke = [at.astimezone(zone) for at in wakes]
     by_day = {row["for_date"]: row for row in kept}
     days = []
     for day in all_days(since, today):
         that_day = tuple(sorted(s for s in starts if s.date() == day))
+        woke_that_day = tuple(sorted(w for w in woke if w.date() == day))
         row = by_day.get(day)
         if row is None:
-            days.append(Day(day, None, that_day))
+            days.append(Day(day, None, that_day, wakes=woke_that_day))
             continue
         emails = list((row["card"] or {}).get("emails") or [])
         count, linked, hosts = links(emails)
-        days.append(Day(day, row["generated_at"].astimezone(zone), that_day, count, linked, hosts))
+        ready = row["generated_at"].astimezone(zone)
+        days.append(Day(day, ready, that_day, count, linked, hosts, woke_that_day))
     return days, today
 
 
@@ -141,6 +177,7 @@ async def main(argv: list[str]) -> int:
     from m365_assistant.db.store import PostgresStore
 
     settings = load_settings()
+    wakes = read_wakes(datetime.combine(args.since, time(0), ZoneInfo("UTC")) - timedelta(days=1))
     async with postgres_pool(settings.database_url.get_secret_value()) as pool:
         users = await PostgresStore(pool).users()
         if not users:
@@ -148,7 +185,7 @@ async def main(argv: list[str]) -> int:
             return 2
         for number, user in enumerate(users, 1):
             async with pool.connection() as conn:
-                days, today = await read_days(conn, user.user_id, args.since)
+                days, today = await read_days(conn, user.user_id, args.since, wakes)
             print(f"User {number} of {len(users)}, today {today:%a %d %b}:\n")
             print(table(days, working))
             done = streak(days, working, today)

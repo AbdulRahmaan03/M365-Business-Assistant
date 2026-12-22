@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from scripts import briefing_days
-from scripts.briefing_days import Day, links, on_time, read_days, streak, table
+from scripts.briefing_days import Day, links, on_time, read_days, streak, table, wake_times
 
 DUBAI = ZoneInfo("Asia/Dubai")
 WEEKDAYS = frozenset(range(5))
@@ -34,6 +34,32 @@ def at(day: int, hour: int, minute: int = 0) -> datetime:
 )
 def test_on_time(ready: datetime | None, starts: tuple[datetime, ...], expected: tuple[bool, str]) -> None:
     assert on_time(ready, starts) == expected
+
+
+@pytest.mark.parametrize(
+    ("ready", "wakes", "expected"),
+    [
+        (at(22, 9, 1), (at(22, 8, 59),), (True, "2 min after waking at 08:59")),  # asleep at 07:00
+        (at(22, 9, 30), (at(22, 8, 59),), (False, "late")),
+        (at(22, 9, 2), (at(22, 6, 30),), (False, "late")),  # awake before 07:00, so 07:30 stands
+    ],
+)
+def test_waking_from_sleep_counts_as_a_start(
+    ready: datetime, wakes: tuple[datetime, ...], expected: tuple[bool, str]
+) -> None:
+    assert on_time(ready, (), wakes) == expected
+
+
+def test_wake_times_read_only_the_event_time() -> None:
+    xml = (
+        "<Event><System><EventID>1</EventID><TimeCreated SystemTime='2026-12-22T04:59:58.7528238Z'/>"
+        "<Computer>PC-NAME</Computer></System></Event>"
+        "<Event><System><TimeCreated SystemTime='2026-12-21T05:19:50Z'/></System></Event>"
+    )
+    assert wake_times(xml) == [
+        datetime(2026, 12, 22, 4, 59, 58, 752823, tzinfo=UTC),
+        datetime(2026, 12, 21, 5, 19, 50, tzinfo=UTC),
+    ]
 
 
 def test_only_allowed_links_count() -> None:
@@ -111,11 +137,12 @@ async def test_read_days_prints_no_content() -> None:
             "FROM audit_log": [{"at": datetime(2026, 12, 21, 7, 28, tzinfo=UTC)}],
         }
     )
-    days, today = await read_days(conn, user, date(2026, 12, 21))
+    days, today = await read_days(conn, user, date(2026, 12, 21), [datetime(2026, 12, 21, 3, 0, tzinfo=UTC)])
     assert all(user in params for params in conn.params[:2])  # users and briefings: this user only
     first = days[0]
     assert (first.emails, first.linked, first.ready.strftime("%H:%M")) == (1, 1, "11:29")
-    assert on_time(first.ready, first.starts) == (True, "1 min after the start at 11:28")
+    assert on_time(first.ready, first.starts, first.wakes) == (True, "1 min after the start at 11:28")
+    assert [w.strftime("%H:%M") for w in first.wakes] == ["07:00"]  # in the user's time zone
     printed = table(days, WEEKDAYS)
     for content in ("Secret", "merger", "Omar", "ItemID"):
         assert content not in printed
