@@ -123,7 +123,7 @@ Microsoft 365 Copilot addresses some of this, but it needs a paid licence per us
 |---|---|
 | **Privacy** | Real company content is processed only by local models (Ollama on the PC). Cloud AI keys are used only with synthetic data. Traces of real-data runs contain no content |
 | **Security** | Delegated permissions only. Least privilege. Every write needs confirmation. No delete, share or bulk actions in the pilot. See [05 · Security](05-security-governance.md) |
-| **Speed** (on this PC: CPU only, 32 GB RAM) | First progress message within 2 s. "Find" answers (search only) within 10 s. Answers that need reading and writing within 60 s at p90, streamed. Briefing and meeting prep are precomputed, so they appear instantly |
+| **Speed** (on this PC: CPU only, 32 GB RAM) | First progress message within 2 s. "Find" answers (search only) within 10 s. Answers that need reading and writing within 60 s at p90, streamed. Meeting prep is precomputed, so it appears instantly. The briefing reads the calendar and mail again each time (a few seconds) and reuses the summaries already written, so only new emails wait for the model |
 | **Availability** | Works while the PC is on and signed in. If it was off, the briefing runs on the next start. Clear messages when Microsoft 365 or the model is unavailable |
 | **Languages** | English and Arabic, with right-to-left layout in cards where needed |
 | **Time** | Gulf Standard Time by default, and always the user's mailbox time zone and working hours. Working week Monday–Friday |

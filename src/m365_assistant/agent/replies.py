@@ -145,7 +145,8 @@ GREETING = {
 MEETINGS = {"en": "Meetings", "ar": "الاجتماعات"}
 NEEDS_YOU = {"en": "Needs your attention", "ar": "رسائل تحتاج انتباهك"}
 NO_MEETINGS = {"en": "No meetings today.", "ar": "لا اجتماعات اليوم."}
-NOTHING_URGENT = {"en": "Nothing urgent in your inbox.", "ar": "لا شيء عاجل في بريدك."}
+NOTHING_URGENT = {"en": "Nothing urgent in your mail.", "ar": "لا شيء عاجل في بريدك."}
+IN_FOLDER = {"en": "in {folder}", "ar": "في {folder}"}
 LOOKALIKE = {
     "en": "⚠ sent from {address}, outside the company, using a colleague's name",
     "ar": "⚠ أُرسلت من {address} من خارج الشركة باسم أحد الزملاء",
@@ -190,6 +191,20 @@ MEETING_WORDS = {
         "all_day": "طوال اليوم",
     },
 }
+
+
+def unread_line(counts: list[tuple[str, int]], shown: int, language: Language) -> str:
+    """Unread mail by folder, as Outlook counts it: "Unread mail: 6 in Inbox · 2 in Suppliers." Past `shown` folders,
+    the rest are added up. Empty when there's none."""
+    if not counts:
+        return ""
+    word = "في" if language == "ar" else "in"
+    parts = [f"{count} {word} {name}" for name, count in counts[:shown]]
+    if rest := sum(count for _, count in counts[shown:]):
+        parts.append(f"{rest} في مجلدات أخرى" if language == "ar" else f"{rest} in other folders")
+    if language == "ar":
+        return f"رسائل غير مقروءة: {' · '.join(parts)}."
+    return f"Unread mail: {' · '.join(parts)}."
 
 
 def briefing_counts(meetings: int, emails: int, language: Language) -> str:

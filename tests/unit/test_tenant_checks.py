@@ -16,7 +16,8 @@ from scripts.tenant_checks import Checks, path_shape, tampered
 async def test_every_check_runs_on_democo(graph: MockGraph, omar: UserContext) -> None:
     results = await Checks(graph, omar, now=graph.now).run()
     rows = {c.row for c in results}
-    assert {"G8", "G9", "G3", "G51", "G7, G51", "G10", "G19", "§9", "I5", "G25", "G46, G47"} <= rows
+    assert {"G8", "G9", "G3", "G51", "G7, G51", "G8, G52, G51", "G52, G51", "G10", "G19", "§9", "I5", "G25",
+            "G46, G47"} <= rows  # fmt: skip
     failed = [c for c in results if c.outcome == "fail"]
     assert failed == [], tenant_checks.table(failed)
     assert next(c for c in results if c.row == "G25").outcome == "skip"  # never without the flag
@@ -70,6 +71,29 @@ async def test_only_runs_the_one_check_asked(graph: MockGraph, omar: UserContext
     assert [c.row for c in results] == ["G51", "G7, G51"]
     assert all(c.outcome == "pass" for c in results), tenant_checks.table(results)
     assert calls == ["GET /me/messages", "POST /$batch (20)", "POST /$batch (5)"]
+
+
+async def test_the_folder_check_makes_four_requests(graph: MockGraph, omar: UserContext) -> None:
+    """`--only folders`: the two lists and the briefing's folder batch, then the well-known names alone."""
+    calls: list[str] = []
+
+    class Counting:
+        def __getattr__(self, name: str) -> Any:
+            return getattr(graph, name)
+
+        async def get(self, user: UserContext, path: str, **kwargs: Any) -> Any:
+            calls.append(f"GET {path}")
+            return await graph.get(user, path, **kwargs)
+
+        async def read_post(self, user: UserContext, path: str, body: Any) -> Any:
+            calls.append(f"POST {path} ({len(body['requests'])})")
+            return await graph.read_post(user, path, body)
+
+    results = await Checks(Counting(), omar, now=graph.now).run(only="folders")  # type: ignore[arg-type]
+    assert [c.row for c in results] == ["G8", "G8, G52, G51", "G52, G51"]
+    assert all(c.outcome == "pass" for c in results), tenant_checks.table(results)
+    assert calls == ["GET /me/messages", "GET /me/messages", "POST /$batch (15)", "POST /$batch (14)"]
+    assert "own folders: none" in results[1].detail and "200: 14" in results[2].detail
 
 
 async def test_only_takes_a_read_check(graph: MockGraph, omar: UserContext) -> None:

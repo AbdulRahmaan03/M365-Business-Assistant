@@ -9,7 +9,8 @@ The one write, G25, creates a meeting with a Teams link and no attendees, tomorr
 in Outlook afterwards.
 
 `--only CHECK` runs one read check and nothing else, so a new check can run without repeating the others: for
-example `--only batch`, G51 and the briefing's Reply-To read, which makes three Graph requests.
+example `--only batch`, G51 and the briefing's Reply-To read, which makes three Graph requests, or `--only folders`,
+the briefing's unread mail across folders (G8, G52 through G51), which makes four.
 
 Needs DATA_MODE=real in `.env`, the database (`docker compose up -d db`), and a sign-in on this PC.
 """
@@ -44,6 +45,7 @@ READS = (
     "planner",
     "people",
     "batch",
+    "folders",
     "inbox_delta",
     "calendar_delta",
     "links",
@@ -241,6 +243,24 @@ class Checks:
         others = sum(1 for addresses in replies.values() if addresses)
         self.add("G7, G51", "Reply-To of 5 messages", "pass" if len(replies) == len(asked) else "fail",
                  f"{len(replies)} of {len(asked)} returned, {others} with a Reply-To")  # fmt: skip
+
+    async def folders(self) -> None:
+        """The briefing's mail read: unread mail since a day ago across folders and the folders holding unread mail
+        (G8), then folders by well-known name and ID in one batch (G52 through G51). Then the well-known names alone,
+        to see which the mailbox has. Counts and status codes only: no folder names."""
+        unread = await graph_mail.unread_mail(self.graph, self.user, received_since=self.now - timedelta(days=1))
+        inbox = next((folder for folder in unread.folders.values() if folder.inbox), None)
+        own = sorted((folder.unread for folder in unread.folders.values() if not folder.inbox), reverse=True)
+        in_inbox = sum(1 for m in unread.messages if inbox is not None and m.folder_id == inbox.id)
+        found = f"200, {len(unread.messages)} in the inbox and own folders, {in_inbox} of them in the inbox"
+        self.add("G8", "unread mail since a day ago", "pass", found)
+        counts = f"inbox {inbox.unread if inbox else '?'}; own folders: {', '.join(map(str, own)) or 'none'}"
+        self.add("G8, G52, G51", "unread mail by folder", "pass" if inbox is not None else "fail", counts)
+        names = ("inbox", *graph_mail.SKIPPED_FOLDERS)
+        results = await batch_get(self.graph, self.user, [f"/me/mailFolders/{name}?$select=id" for name in names])
+        tally = Counter("200" if not isinstance(r, GraphError) else str(r.status) for r in results)
+        self.add("G52, G51", f"{len(names)} well-known folders", "pass" if tally.get("200") else "fail",
+                 ", ".join(f"{code}: {n}" for code, n in sorted(tally.items())))  # fmt: skip
 
     async def inbox_delta(self) -> None:
         """The triage job's own path: a first sync, its delta link followed, then a delta link Graph never issued."""

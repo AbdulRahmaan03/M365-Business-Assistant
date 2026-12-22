@@ -33,6 +33,7 @@ ROUTES = [
     Route(("G8",), "GET", "/me/messages", "list_messages", "read"),
     Route(("G9",), "GET", "/me/messages/{id}/attachments", "list_attachments", "read"),
     Route(("G10",), "GET", "/me/mailFolders/inbox/messages/delta", "message_delta", "read", {"folder": "inbox"}),
+    Route(("G52",), "GET", "/me/mailFolders/{folder-id}", "get_mail_folder", "read"),
     Route(
         ("G11",), "GET", "/me/mailFolders/sentitems/messages/delta", "message_delta", "read", {"folder": "sentitems"}
     ),

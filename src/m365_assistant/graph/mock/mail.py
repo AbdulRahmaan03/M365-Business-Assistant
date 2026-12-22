@@ -34,6 +34,24 @@ _DRAFT_FIELDS = {"subject", "body", "toRecipients", "ccRecipients", "bccRecipien
 _IMPORTANCE = {"low", "normal", "high"}
 _ATTACHMENT_FIELDS = {"name", "contentType", "size"}
 _FOLDER_SEGMENT = re.compile(r"(?i)(/mailFolders)/(inbox|sentitems)/")
+# Well-known folder names (04 G52) and the display names Outlook gives them in English.
+WELL_KNOWN_FOLDERS = {
+    "inbox": "Inbox",
+    "sentitems": "Sent Items",
+    "drafts": "Drafts",
+    "deleteditems": "Deleted Items",
+    "junkemail": "Junk Email",
+    "outbox": "Outbox",
+    "archive": "Archive",
+    "scheduled": "Scheduled",
+    "conversationhistory": "Conversation History",
+    "clutter": "Clutter",
+    "syncissues": "Sync Issues",
+    "conflicts": "Conflicts",
+    "localfailures": "Local Failures",
+    "serverfailures": "Server Failures",
+    "msgfolderroot": "Top of Information Store",
+}
 
 
 def folder_key(link: str) -> str:
@@ -153,6 +171,29 @@ class MailMixin(MockBase):
         if prop == "isread" and op == "eq" and value.lower() in {"true", "false"}:
             return message.is_read == (value.lower() == "true")
         raise GraphError(400, "BadRequest", f"Mock: filtering messages on {prop} {op} isn't supported.")
+
+    # G52
+    def get_mail_folder(self, call: Call) -> Json:
+        """A folder by its well-known name or its ID. DemoCo files mail in the inbox and Sent Items only; tests file
+        some elsewhere, under any name, and that name is the folder's display name."""
+        owner, key = call.me.key, call.ids["folder"]
+        mailbox = self.mailboxes[owner].values()
+        named = {self.folder_id(owner, name): name for name in {*WELL_KNOWN_FOLDERS, *(m.folder for m in mailbox)}}
+        folder = key.lower() if key.lower() in WELL_KNOWN_FOLDERS else named.get(key)
+        if folder is None:
+            raise GraphError(404, "ErrorItemNotFound", "The specified object was not found in the store.")
+        held = [m for m in mailbox if m.folder == folder]
+        out: Json = {
+            "id": self.folder_id(owner, folder),
+            "displayName": WELL_KNOWN_FOLDERS.get(folder, folder),
+            "parentFolderId": self.folder_id(owner, "msgfolderroot"),
+            "childFolderCount": 0,
+            "unreadItemCount": sum(1 for m in held if not m.is_read),
+            "totalItemCount": len(held),
+            "isHidden": False,
+        }
+        context = self.context(f"users('{call.me.id}')/mailFolders/$entity")
+        return {"@odata.context": context, **select(out, call.select)}
 
     # G9
     def list_attachments(self, call: Call) -> Json:

@@ -133,9 +133,15 @@ class ExpiringGraph:
         return getattr(self.inner, name)
 
 
-def jobs_for(graph: Any, omar: UserContext, *replies: str | Exception, prepare_at: str = "07:00") -> Jobs:
+def jobs_for(
+    graph: Any,
+    omar: UserContext,
+    *replies: str | Exception,
+    prepare_at: str = "07:00",
+    chat: FakeProvider | None = None,
+) -> Jobs:
     store = MemoryStore([omar], clock=lambda: graph.now)
-    router = router_with(FakeProvider("chat", LOCAL, list(replies)))
+    router = router_with(chat or FakeProvider("chat", LOCAL, list(replies)))
     return Jobs(
         store=store,
         session_for=lambda user: ToolSession(user, graph, now=lambda: graph.now),
@@ -200,6 +206,68 @@ async def test_the_briefing_is_prepared_once_and_reused(graph: MockGraph, omar: 
     assert shown.emails[0]["summary"] == "Sami asks you to welcome the new hire"
     assert shown.emails[0]["ref"] == "E1" and fresh.sources["E1"].graph_id == kept["emails"][0]["id"]
     assert shown.text.startswith("Good morning, Omar")
+
+
+async def test_brief_me_reads_mail_again_and_reuses_the_lines(graph: MockGraph, omar: UserContext) -> None:
+    """22 December 2026: "brief me" showed the kept briefing, so mail marked unread since the morning, and mail the
+    user's rules filed in folders, were missing. Now the mail is read each time, and only new emails go to the
+    model: lines it wrote before come from the kept briefing or from memory."""
+    new_line = {"top_items": [{"ref": f"E{n}", "summary": "Ahmed asks for the fleet figures", "why": ""}
+                              for n in range(1, 7)]}  # fmt: skip
+    chat = FakeProvider("chat", LOCAL, [SUMMARY, json.dumps(new_line)])
+    jobs = jobs_for(graph, omar, chat=chat)
+    assert await jobs.brief(jobs.session_for(omar)) is True
+    today = date(2027, 1, 21)
+    kept = await jobs.store.briefing(omar.user_id, today)
+    assert kept is not None
+    box = graph.mailboxes["omar.haddad"]
+    box[kept["emails"][0]["id"]].is_read = True  # read since the morning
+    (arrived,) = graph.deliver("ahmed.almansoori", ["omar.haddad"], "Fleet figures", "Can you send them?").values()
+    box[arrived].folder = "Suppliers"  # filed by a rule of the user's
+    lines = briefing.Lines()
+
+    fresh = ToolSession(omar, graph, now=lambda: graph.now)
+    shown = await briefing.todays(
+        fresh, jobs.router, DataClass.SYNTHETIC, "en", deadline=1e12, store=jobs.store, lines=lines
+    )
+    ids = [email["id"] for email in shown.emails]
+    assert kept["emails"][0]["id"] not in ids and arrived in ids
+    filed = shown.emails[ids.index(arrived)]
+    assert filed["summary"] == "Ahmed asks for the fleet figures" and filed["folder"] == "Suppliers"
+    assert "in Suppliers" in shown.text and "Unread mail: " in shown.text and "· 1 in Suppliers." in shown.text
+    assert len(chat.calls) == 2 and chat.calls[1][1].content.count("<<untrusted") == 1  # the new email only
+    assert await jobs.store.briefing(omar.user_id, today) == kept  # the morning's record stays
+
+    again = await briefing.todays(
+        ToolSession(omar, graph, now=lambda: graph.now),
+        jobs.router,
+        DataClass.SYNTHETIC,
+        "en",
+        deadline=1e12,
+        store=jobs.store,
+        lines=lines,
+    )
+    assert len(chat.calls) == 2 and again.emails[ids.index(arrived)]["summary"] == filed["summary"]
+
+
+async def test_brief_me_shows_the_kept_briefing_when_mail_cant_be_read(
+    graph: MockGraph, omar: UserContext, caplog: pytest.LogCaptureFixture
+) -> None:
+    jobs = jobs_for(graph, omar, SUMMARY)
+    assert await jobs.brief(jobs.session_for(omar)) is True
+    kept = await jobs.store.briefing(omar.user_id, date(2027, 1, 21))
+    assert kept is not None
+    graph.inject_failure("/me/messages", GraphError(503, "ServiceUnavailable", "Try again later."))
+    fresh = ToolSession(omar, graph, now=lambda: graph.now)
+    with caplog.at_level(logging.WARNING):
+        shown = await briefing.todays(fresh, jobs.router, DataClass.SYNTHETIC, "en", deadline=1e12, store=jobs.store)
+    assert [e["id"] for e in shown.emails] == [e["id"] for e in kept["emails"]]
+    assert shown.emails[0]["summary"] == "Sami asks you to welcome the new hire"
+    assert "Briefing shown as kept: Graph 503" in caplog.text
+
+    graph.inject_failure("/me/messages", GraphError(503, "ServiceUnavailable", "Try again later."))
+    with pytest.raises(GraphError):  # none kept in Arabic, so nothing to show instead
+        await briefing.todays(fresh, jobs.router, DataClass.SYNTHETIC, "ar", deadline=1e12, store=jobs.store)
 
 
 async def test_a_briefing_in_another_language_is_made_fresh(graph: MockGraph, omar: UserContext) -> None:

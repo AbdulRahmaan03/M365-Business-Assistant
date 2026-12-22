@@ -1,5 +1,5 @@
-"""G6, G7, G10 and G51: search mail, read messages as plain text (or just where replies go), and new inbox mail
-since last time.
+"""G6, G7, G8, G10, G51 and G52: search mail, read messages as plain text (or just where replies go), new inbox
+mail since last time, and unread mail in the inbox and the user's own folders.
 
 Subjects, previews and bodies are untrusted content: the tools spotlight them before a model sees them (03 §5),
 and nothing here logs them.
@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime
 
 from .paging import batch_get, get_all, graph_datetime, segment, utc_param
@@ -43,6 +43,7 @@ class MailSummary:
     conversation_id: str
     web_link: str
     preview: str
+    folder_id: str = ""  # parentFolderId: only unread_mail asks for it
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,6 +63,31 @@ class InboxChanges:
     messages: list[MailSummary]  # new or changed, oldest first
     removed_ids: list[str]  # deleted or moved out of the inbox
     delta_link: str | None  # keep it for next time; None means start again next time
+
+
+# Folders whose mail isn't the user's to deal with, by their well-known names (04 G52): sent, unsent, deleted,
+# junk, archived, snoozed (scheduled), Skype history, the retired Clutter, and Outlook's sync logs.
+SKIPPED_FOLDERS = (
+    "sentitems", "drafts", "deleteditems", "junkemail", "outbox", "archive", "scheduled", "conversationhistory",
+    "clutter", "syncissues", "conflicts", "localfailures", "serverfailures",
+)  # fmt: skip
+FOLDER_FIELDS = "id,displayName,unreadItemCount"
+UNREAD_PAGE = 500  # folder IDs only, so a large page is cheap (Graph allows 1 to 1000 messages a page: 04 G8)
+UNREAD_PAGES = 2  # the newest 1000 unread messages show which folders hold unread mail
+
+
+@dataclass(frozen=True, slots=True)
+class Folder:
+    id: str
+    name: str
+    unread: int  # all its unread mail, however old: the number Outlook shows
+    inbox: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class UnreadMail:
+    messages: list[MailSummary]  # unread since the time asked, in the inbox and the user's own folders, oldest first
+    folders: dict[str, Folder]  # by ID: the inbox, and each of the user's folders that holds unread mail
 
 
 def summary(item: Json) -> MailSummary:
@@ -172,6 +198,50 @@ async def reply_addresses(graph: GraphApi, user: UserContext, message_ids: list[
         for message_id, result in zip(message_ids, results, strict=True)
         if not isinstance(result, GraphError)
     }
+
+
+# G8, then G52 through G51
+async def unread_mail(graph: GraphApi, user: UserContext, *, received_since: datetime) -> UnreadMail:
+    """Unread mail received since a time, in the inbox and the folders the user made: every folder but those in
+    SKIPPED_FOLDERS. (22 December 2026: the pilot user's rules file mail into folders of their own, which the inbox
+    alone missed.) Also the name and unread count of the inbox and of each of the user's folders with unread mail of
+    any age, as Outlook shows them.
+
+    Two lists across folders (G8): unread mail since the time, and the folder IDs of the newest 1000 unread
+    messages. Then one $batch (G51) of folder reads (G52): the inbox and the skipped folders by their well-known
+    names, and each folder holding unread mail by its ID. A well-known folder the mailbox doesn't have (no archive,
+    say) is simply not skipped."""
+    params = {
+        "$filter": f"isRead eq false and receivedDateTime ge {utc_param(received_since)}",
+        "$select": f"{SUMMARY_FIELDS},parentFolderId",
+        "$top": "50",
+    }
+    items, _ = await get_all(graph, user, "/me/messages", params=params)
+    found = [replace(summary(item), folder_id=text(item, "parentFolderId")) for item in items if not removed(item)]
+    anywhere = {"$filter": "isRead eq false", "$select": "parentFolderId", "$top": str(UNREAD_PAGE)}
+    unread, _ = await get_all(graph, user, "/me/messages", params=anywhere, max_pages=UNREAD_PAGES)
+    names = ("inbox", *SKIPPED_FOLDERS)
+    holding = sorted({mail.folder_id for mail in found if mail.folder_id} | {text(i, "parentFolderId") for i in unread})
+    holding = [key for key in holding if key]
+    paths = [f"/me/mailFolders/{segment(key)}?$select={FOLDER_FIELDS}" for key in (*names, *holding)]
+    results = await batch_get(graph, user, paths)
+    well_known = dict(zip(names, results[: len(names)], strict=True))
+    skipped = {text(r, "id") for name, r in well_known.items() if name != "inbox" and not isinstance(r, GraphError)}
+    skipped.discard("")  # a folder read without an ID mustn't drop mail whose folder isn't known
+    inbox = well_known["inbox"]
+    inbox_id = "" if isinstance(inbox, GraphError) else text(inbox, "id")
+    folders = {inbox_id: _folder(inbox, inbox=True)} if inbox_id and not isinstance(inbox, GraphError) else {}
+    for key, result in zip(holding, results[len(names) :], strict=True):
+        if key not in skipped and key not in folders and not isinstance(result, GraphError):
+            folders[key] = _folder(result, inbox=False)
+    kept = [mail for mail in found if mail.folder_id not in skipped]
+    kept.sort(key=lambda m: (m.received is None, m.received or datetime.min))
+    return UnreadMail(kept, folders)
+
+
+def _folder(item: Json, *, inbox: bool) -> Folder:
+    count = item.get("unreadItemCount")
+    return Folder(text(item, "id"), text(item, "displayName"), count if isinstance(count, int) else 0, inbox)
 
 
 # G10

@@ -255,6 +255,63 @@ async def test_inbox_changes_report_removed_mail() -> None:
     assert changes.delta_link == link + "b" and scripted.paths == [link]
 
 
+# -- G8 and G52: unread mail in the inbox and the user's own folders ----------------------------------------
+
+
+def omar_mail(graph: MockGraph) -> list[Any]:
+    return sorted(graph.mailboxes["omar.haddad"].values(), key=lambda m: m.received)
+
+
+async def test_unread_mail_reads_the_inbox_and_the_users_own_folders(graph: MockGraph, omar: UserContext) -> None:
+    """22 December 2026: the pilot user's rules file mail in folders of their own, which the inbox alone missed."""
+    since = graph.now - timedelta(days=3)
+    recent = [m for m in omar_mail(graph) if m.folder == "inbox" and not m.is_read and m.received >= since]
+    assert len(recent) >= 2
+    recent[0].folder = "Suppliers"  # filed by a rule of the user's
+    recent[1].folder = "junkemail"  # skipped, like Sent Items and Deleted Items
+    old = next(m for m in omar_mail(graph) if m.folder == "inbox" and m.is_read and m.received < since)
+    old.is_read, old.folder = False, "Projects"  # unread, but older than the time asked
+    recorder = Recorder(graph)
+
+    unread = await mail.unread_mail(recorder, omar, received_since=since)
+
+    ids = [m.id for m in unread.messages]
+    assert recent[0].id in ids and recent[1].id not in ids and old.id not in ids
+    assert all(not m.is_read and m.received and m.received >= since for m in unread.messages)
+    assert [m.received for m in unread.messages] == sorted(m.received for m in unread.messages if m.received)
+    by_name = {folder.name: folder for folder in unread.folders.values()}
+    assert set(by_name) == {"Inbox", "Suppliers", "Projects"}  # each folder with unread mail, of any age
+    in_inbox = sum(1 for m in omar_mail(graph) if m.folder == "inbox" and not m.is_read)
+    assert by_name["Inbox"].inbox and by_name["Inbox"].unread == in_inbox  # as Outlook counts it
+    assert (by_name["Suppliers"].unread, by_name["Projects"].unread, by_name["Suppliers"].inbox) == (1, 1, False)
+    filed = next(m for m in unread.messages if m.id == recent[0].id)
+    assert unread.folders[filed.folder_id].name == "Suppliers"
+
+    listed, anywhere, folders = recorder.calls
+    assert listed[:2] == anywhere[:2] == ("GET", "/me/messages")
+    assert listed[2] == {
+        "$filter": f"isRead eq false and receivedDateTime ge {utc_param(since)}",
+        "$select": f"{mail.SUMMARY_FIELDS},parentFolderId",
+        "$top": "50",
+    }
+    assert anywhere[2] == {"$filter": "isRead eq false", "$select": "parentFolderId", "$top": "500"}
+    assert folders[:2] == ("POST", "/$batch")
+    urls = [request["url"] for request in (folders[4] or {})["requests"]]
+    names = ("inbox", *mail.SKIPPED_FOLDERS)
+    assert urls[: len(names)] == [f"/me/mailFolders/{name}?$select={mail.FOLDER_FIELDS}" for name in names]
+    assert len(urls) == len(names) + 4  # and the inbox, Suppliers, Projects and Junk Email by ID
+
+
+async def test_a_folder_the_mailbox_lacks_or_cant_read_is_not_skipped(graph: MockGraph, omar: UserContext) -> None:
+    since = graph.now - timedelta(days=3)
+    recent = [m for m in omar_mail(graph) if m.folder == "inbox" and not m.is_read and m.received >= since]
+    recent[0].folder = "archive"
+    graph.inject_failure("/me/mailFolders/archive", GraphError(404, "ErrorItemNotFound", "Not found."))
+    unread = await mail.unread_mail(graph, omar, received_since=since)
+    kept = next(m for m in unread.messages if m.id == recent[0].id)  # no archive to skip, as far as Graph said
+    assert kept.folder_id in unread.folders and unread.folders[kept.folder_id].name == "Archive"
+
+
 # -- G18, G19, G20 calendar ---------------------------------------------------------------------------------
 
 

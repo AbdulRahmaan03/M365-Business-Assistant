@@ -235,19 +235,22 @@ sequenceDiagram
     participant B as Bot
     Note over S: 07:00 on working days, in the user's time zone
     S->>J: Run for each signed-in user
-    J->>G: Today's calendarView, mailbox settings, and inbox mail since the last working day
+    J->>G: Today's calendarView, mailbox settings, and unread mail since the last working day (inbox and the user's folders)
     Note over J: The triage rules pick the emails that need the user (03 §11)
     J->>L: Summarise the top items (one structured call)
     L-->>J: Short summaries
     J->>D: Save the emails and summaries (kept 14 days)
     Note over U,B: Later in the morning
     U->>B: Good morning
-    B->>D: Load today's briefing
-    B->>G: Quick calendar re-check (no model call)
-    B-->>U: Briefing card, shown at once
+    B->>D: Load today's briefing (for its summaries)
+    B->>G: Calendar and unread mail, read again
+    opt Emails that arrived or were marked unread since
+        B->>L: Summarise only those
+    end
+    B-->>U: Briefing card
 ```
 
-If the PC was off at 07:00, the first tick after the next start prepares it (catch-up). If the user asks first, the briefing is prepared on the spot and kept for the rest of the day. A briefing without summaries (the model was down) isn't kept, so the next tick tries again.
+If the PC was off at 07:00, the first tick after the next start prepares it (catch-up). If the user asks first, the briefing is prepared on the spot and kept for the rest of the day. Since 22 December 2026 every request reads the calendar and mail again, so mail marked unread later and mail filed in the user's folders count; the summaries already written are reused (the kept ones, and new ones in memory until the bot restarts), so a request waits for the model only when new emails need summaries. If the mail can't be read, the kept briefing is shown. A briefing without summaries (the model was down) isn't kept, so the next tick tries again.
 
 **Known trade-off on one CPU.** Ollama answers one request at a time here, so a request sent while the catch-up briefing is being summarised waits for it. In the Playground test on 15 December 2026, the first question after a start waited 92 s (the briefing's call took 79 s cold). At 07:00 nobody is usually asking yet; the cost is on a late start.
 

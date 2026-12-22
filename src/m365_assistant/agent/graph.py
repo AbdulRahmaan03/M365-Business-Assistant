@@ -86,6 +86,7 @@ class AgentContext:
     clock: Callable[[], datetime]  # real time, for expiring questions: DemoCo's clock stands still
     store: Store | None = None  # today's briefing, prepared by the 07:00 job
     keep_days: int = 14
+    lines: briefing_workflow.Lines | None = None  # the model's briefing lines, reused while the bot runs
 
 
 def is_briefing_request(text: str) -> bool:
@@ -203,6 +204,7 @@ async def briefing(state: AgentState, runtime: Runtime[AgentContext]) -> dict[st
         deadline=context.deadline,
         store=context.store,
         keep_days=context.keep_days,
+        lines=context.lines,
     )
     data = {
         "meetings": prepared.meetings,

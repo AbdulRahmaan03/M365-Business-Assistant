@@ -38,6 +38,7 @@ from ..text import Language, language_of
 from ..tools.session import ToolSession, sources_from_state
 from . import find as find_workflow
 from . import replies
+from .briefing import Lines
 from .find import option_lines
 from .graph import AgentContext, build_graph
 
@@ -81,6 +82,7 @@ class Assistant:
         self.clock = clock
         self.store = store
         self.keep_days = keep_days
+        self.lines = Lines()  # in memory only: forgotten on restart
         self.graph = build_graph(checkpointer)
 
     async def handle(
@@ -122,7 +124,15 @@ class Assistant:
         config: dict[str, Any] = {"configurable": {"thread_id": f"{session.user.user_id}:{conversation_id}"}}
         deadline = started + self.max_turn_seconds
         context = AgentContext(
-            session, self.router, self.data, deadline, progress or _quiet, self.clock, self.store, self.keep_days
+            session,
+            self.router,
+            self.data,
+            deadline,
+            progress or _quiet,
+            self.clock,
+            self.store,
+            self.keep_days,
+            self.lines,
         )
         outcome = "ok"
         try:

@@ -7,6 +7,7 @@ import time
 from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
+from uuid import UUID
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -135,6 +136,105 @@ async def test_no_time_left_means_no_model_call(graph: MockGraph, omar: UserCont
         session, router_with(chat), DataClass.SYNTHETIC, "en", deadline=time.monotonic() + 1
     )
     assert chat.calls == [] and not prepared.summarised
+
+
+async def test_the_briefing_reads_the_users_folders_and_counts_unread_mail(graph: MockGraph, omar: UserContext) -> None:
+    session = ToolSession(omar, graph, now=lambda: graph.now)
+    box = graph.mailboxes["omar.haddad"]
+    first = await briefing.prepare(session, router_with(FakeProvider("chat", LOCAL, ["{}"])), DataClass.SYNTHETIC,
+                                   "en", deadline=later())  # fmt: skip
+    box[first.emails[1]["id"]].folder = "Suppliers"  # filed by a rule of the user's
+    box[first.emails[3]["id"]].folder = "deleteditems"  # deleted unread: not the user's to deal with
+    in_inbox = sum(1 for m in box.values() if m.folder == "inbox" and not m.is_read)
+
+    fresh = ToolSession(omar, graph, now=lambda: graph.now)
+    prepared = await briefing.prepare(fresh, router_with(FakeProvider("chat", LOCAL, ["{}"])), DataClass.SYNTHETIC,
+                                      "en", deadline=later())  # fmt: skip
+    ids = [e["id"] for e in prepared.emails]
+    assert first.emails[1]["id"] in ids and first.emails[3]["id"] not in ids
+    assert [e["folder"] for e in prepared.emails if e["id"] == first.emails[1]["id"]] == ["Suppliers"]
+    assert {e["folder"] for e in prepared.emails if e["id"] != first.emails[1]["id"]} == {""}  # the inbox
+    assert f"Needs your attention\nUnread mail: {in_inbox} in Inbox · 1 in Suppliers.\n1. " in prepared.text
+    assert (
+        "2. Yousef Darwish: Customer query from Marina Home Stores\n   Thu 21 Jan, 07:35 · in Suppliers\n"
+        in prepared.text
+    )
+
+
+async def test_lines_written_before_are_reused(graph: MockGraph, omar: UserContext) -> None:
+    reply = {"top_items": [{"ref": f"E{n}", "summary": f"Line {n}", "why": ""} for n in range(1, 7)]}
+    chat = FakeProvider("chat", LOCAL, [json.dumps(reply), json.dumps(reply)])
+    router, lines = router_with(chat), briefing.Lines()
+    first = await briefing.prepare(ToolSession(omar, graph, now=lambda: graph.now), router, DataClass.SYNTHETIC,
+                                   "en", deadline=later(), lines=lines)  # fmt: skip
+    again = await briefing.prepare(ToolSession(omar, graph, now=lambda: graph.now), router, DataClass.SYNTHETIC,
+                                   "en", deadline=later(), lines=lines)  # fmt: skip
+    assert len(chat.calls) == 1 and again.summarised
+    assert [e["summary"] for e in again.emails] == [e["summary"] for e in first.emails]
+
+    arabic = await briefing.prepare(ToolSession(omar, graph, now=lambda: graph.now), router, DataClass.SYNTHETIC,
+                                    "ar", deadline=later(), lines=lines)  # fmt: skip
+    assert len(chat.calls) == 2 and arabic.summarised  # lines are kept by language
+
+
+async def test_a_new_email_is_summarised_alone_and_a_model_failure_keeps_the_known_lines(
+    graph: MockGraph, omar: UserContext
+) -> None:
+    reply = {"top_items": [{"ref": f"E{n}", "summary": f"Line {n}", "why": ""} for n in range(1, 7)]}
+    chat = FakeProvider("chat", LOCAL, [json.dumps(reply), LLMError("Ollama isn't running.")])
+    router, lines = router_with(chat), briefing.Lines()
+    first = await briefing.prepare(ToolSession(omar, graph, now=lambda: graph.now), router, DataClass.SYNTHETIC,
+                                   "en", deadline=later(), lines=lines)  # fmt: skip
+    graph.deliver("sarah.collins", ["omar.haddad"], "New delivery date", "Can we move it to 3 February?")
+    shown = await briefing.prepare(ToolSession(omar, graph, now=lambda: graph.now), router, DataClass.SYNTHETIC,
+                                   "en", deadline=later(), lines=lines)  # fmt: skip
+    assert chat.calls[1][1].content.count("<<untrusted") == 1  # only the new email went to the model
+    assert not shown.summarised and replies.NO_SUMMARIES["en"] in shown.text
+    known = {e["id"]: e["summary"] for e in first.emails}
+    assert [e["summary"] for e in shown.emails if e["id"] in known] == [
+        known[e["id"]] for e in shown.emails if e["id"] in known
+    ]
+
+
+def test_lines_keep_the_newest_and_learn_only_a_summarised_kept_briefing() -> None:
+    lines, user = briefing.Lines(size=2), UUID(int=1)
+    lines.put(user, "en", "a", ("A", ""))
+    lines.put(user, "en", "b", ("B", ""))
+    assert lines.get(user, "en", "a") == ("A", "")  # used, so b is now the oldest
+    lines.put(user, "en", "c", ("C", ""))
+    assert len(lines) == 2 and lines.get(user, "en", "b") is None and lines.get(user, "ar", "a") is None
+    assert lines.get(UUID(int=2), "en", "a") is None  # by user
+
+    kept = {"language": "en", "summarised": True, "emails": [
+        {"id": "d", "summary": "D", "why": "today"}, {"id": "e", "summary": "", "instructions": True}]}  # fmt: skip
+    lines.learn(user, kept)
+    assert lines.get(user, "en", "d") == ("D", "today") and lines.get(user, "en", "e") is None
+    lines.learn(user, {**kept, "summarised": False, "emails": [{"id": "f", "summary": ""}]})
+    assert lines.get(user, "en", "f") is None  # subjects only: worth redoing
+
+
+def test_unread_mail_by_folder() -> None:
+    folders = {
+        "1": graph_mail.Folder("1", "Projects", 2),
+        "2": graph_mail.Folder("2", "Inbox", 9, inbox=True),
+        "3": graph_mail.Folder("3", "Suppliers", 1),
+        "4": graph_mail.Folder("4", "Empty", 0),
+        "5": graph_mail.Folder("5", "alpha", 2),
+    }
+    counts = briefing.unread_counts(folders)
+    assert counts == [("Inbox", 9), ("alpha", 2), ("Projects", 2), ("Suppliers", 1)]
+    assert (
+        replies.unread_line(counts, 5, "en") == "Unread mail: 9 in Inbox · 2 in alpha · 2 in Projects · 1 in Suppliers."
+    )
+    assert replies.unread_line(counts, 2, "en") == "Unread mail: 9 in Inbox · 2 in alpha · 3 in other folders."
+    assert replies.unread_line(counts[:1], 5, "ar") == "رسائل غير مقروءة: 9 في Inbox."
+    assert replies.unread_line(counts, 1, "ar").endswith("· 5 في مجلدات أخرى.")
+    assert replies.unread_line([], 5, "en") == ""
+
+
+def test_unread_counts_show_with_no_email_to_list() -> None:
+    text = briefing.briefing_text([], [], "en", STYLE, summarised=True, unread=[("Inbox", 3)])
+    assert text.endswith(f"{replies.NEEDS_YOU['en']}\n{replies.NOTHING_URGENT['en']} Unread mail: 3 in Inbox.")
 
 
 def meeting(ref: str, start: int, end: int, **fields: Any) -> dict[str, Any]:

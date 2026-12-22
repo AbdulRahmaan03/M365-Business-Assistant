@@ -25,7 +25,7 @@
 | Flow | User says or does | Assistant does |
 |---|---|---|
 | First run | Opens the chat, says anything | Welcome text, then a **sign-in card**. After sign-in: "You're set up. Try 'brief me'." plus the help card |
-| Morning briefing | "Good morning" or "brief me" (or opens the chat after 07:30) | Shows the precomputed **briefing card** at once, after a quick calendar re-check |
+| Morning briefing | "Good morning" or "brief me" (or opens the chat after 07:30) | Shows the **briefing card** in a few seconds: the calendar and unread mail are read again each time, and summaries written earlier are reused, so only new emails wait for the model |
 | Meeting prep | "Prepare me for tomorrow's meetings" or taps **Prep** on the briefing | One **meeting prep card** per meeting. Precomputed ones appear at once; others show progress and arrive in under a minute |
 | Find | "Find the latest proposal from Ahmed" | If there are two Ahmeds: "Which Ahmed? Ahmed Khan (Finance) / Ahmed Saeed (Logistics)". Then a **results card**. **Phase 1 task 5:** the question is a numbered list in plain text, answered with a number, an ordinal ("the second") or a name. A new request replaces it, and it expires after 15 minutes. Buttons and the results card come with task 7 |
 | Ask | "What did we agree with the client last week?" | Progress updates, then an **answer card** with numbered sources. If unsure: "I couldn't find a clear answer. These look closest: …" |
@@ -222,6 +222,8 @@ The real links are the `webLink` and `webUrl` values Graph returns for each sour
 ### 6.3 Daily briefing (JSON)
 
 The layout as designed. The built card (Phase 1 task 7) keeps it, but writes every line from Microsoft 365 as a `TextRun` in a `RichTextBlock` instead of a `TextBlock` or `FactSet`, which render markdown (section 5).
+
+Since 22 December 2026 the emails section starts with the unread mail by folder, as Outlook counts it ("Unread mail: 6 in Inbox · 2 in Suppliers.", five folders at most and the rest added up), also when no email needs the user. An email from one of the user's own folders says which in its details line ("Today 07:05 · in Suppliers").
 
 ```json
 {

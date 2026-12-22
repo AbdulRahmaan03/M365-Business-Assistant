@@ -208,6 +208,7 @@ This follows the published "plan-then-execute" and "action-selector" patterns fo
 |---|---|---|---|---|
 | Cached passages and embeddings | Yes | Postgres | **14 days** | Nightly purge, "wipe my cache" |
 | Briefings and meeting prep | Yes (summaries) | Postgres | 14 days | Nightly purge |
+| Briefing lines made after the day's briefing was kept | Yes (summaries) | The bot's memory, never stored | Until the bot restarts (500 lines at most) | Restart |
 | Triage labels | No (labels and reason codes) | Postgres | 14 days | Nightly purge |
 | Conversations (checkpoints) | Yes: the message, the plan, result titles and senders, references | Postgres (in memory for the synthetic demo) | **30 days** after the last step | Nightly purge. The maintenance role can delete checkpoint rows but not write them |
 | Pending actions | Yes (draft text) | Postgres | 30 days | Nightly purge |

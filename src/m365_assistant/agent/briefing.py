@@ -5,13 +5,17 @@ If that call fails or runs out of time, the briefing still comes, with subjects 
 
 An email "needs you" by the inbox triage rules (agent/triage.py), so the briefing and the stored triage labels
 agree: unread, not from the user, and either addressed to them (To) or marked important by a colleague. Only mail
-since the start of the previous working day counts. Important ones come first, then the newest, five at most.
+since the start of the previous working day counts, in the inbox and in the folders the user made (not Sent Items,
+Junk Email, Deleted Items and the like: graph/mail.py). Important ones come first, then the newest, five at most.
+Each email from a folder of the user's says which, and the card counts the unread mail in each folder as Outlook
+does, of any age, so mail the briefing leaves out isn't a mystery.
 
 The background job prepares the briefing at BRIEFING_PREPARE_AT (07:00 by default) and keeps it, with its
-summaries, for the rest of the day. "Brief me" shows the kept one with the calendar read again (06 §3), or makes a
-new one. The day's kept briefing is never replaced: asked for in the other language, a briefing is made for that
-reply and not kept. (On 22 December 2026 one asked for in chat replaced the morning's: its emails, and the record of
-when it was ready.)
+summaries, as the day's record. "Brief me" reads the calendar and unread mail again every time (06 §3) and reuses
+the lines the model wrote before, from the kept briefing or from memory (Lines), so only new emails wait for the
+model. (On 22 December 2026 mail marked unread after the morning, and mail the user's rules filed in folders, were
+missing.) If the mail can't be read, the kept briefing is shown instead. The day's kept briefing is never replaced:
+on 22 December 2026 one asked for in chat replaced the morning's, its emails and the record of when it was ready.
 
 Code adds warnings the model can't remove (05 S4), each with a ⚠:
 
@@ -37,9 +41,11 @@ import asyncio
 import logging
 import re
 import time
+from collections import OrderedDict
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import Any
+from uuid import UUID
 
 from ..config import DataClass
 from ..db.store import Store
@@ -48,7 +54,7 @@ from ..graph import calendar as graph_calendar
 from ..graph import mail as graph_mail
 from ..graph import people as graph_people
 from ..graph.calendar import Meeting
-from ..graph.mail import MailSummary
+from ..graph.mail import Folder, MailSummary
 from ..graph.records import Address
 from ..llm import LLMError, LLMRouter, Message, Task
 from ..security import injection
@@ -69,10 +75,49 @@ from .views import item as entry
 log = logging.getLogger(__name__)
 
 MAX_EMAILS = 5
+SHOWN_FOLDERS = 5  # folders named in the unread count; the rest are added up
+KNOWN_LINES = 500  # model lines kept in memory, across users
 SUMMARY_MAX_TOKENS = 450
 MIN_SUMMARY_SECONDS = 5.0  # don't start the model call with less time than this left
 PREVIEW_CHARS = 300
 STANDARD_WEEK = frozenset(range(5))  # Monday to Friday, when the mailbox doesn't say
+
+
+class Lines:
+    """The model's line for each email it has summarised, kept in memory while the bot runs and never stored: a
+    briefing asked for again reuses them, so only new emails wait for the model (30 to 60 seconds on the pilot PC).
+    By user, language and email ID; the oldest go first past `size`. A line is kept as the model wrote it, so it is
+    checked again each time it is shown."""
+
+    def __init__(self, size: int = KNOWN_LINES) -> None:
+        self._lines: OrderedDict[tuple[UUID, str, str], tuple[str, str]] = OrderedDict()
+        self._size = size
+
+    def get(self, user_id: UUID, language: Language, email_id: str) -> tuple[str, str] | None:
+        key = (user_id, language, email_id)
+        line = self._lines.get(key)
+        if line is not None:
+            self._lines.move_to_end(key)
+        return line
+
+    def put(self, user_id: UUID, language: Language, email_id: str, line: tuple[str, str]) -> None:
+        key = (user_id, language, email_id)
+        self._lines[key] = line
+        self._lines.move_to_end(key)
+        while len(self._lines) > self._size:
+            self._lines.popitem(last=False)
+
+    def learn(self, user_id: UUID, kept: dict[str, Any]) -> None:
+        """The lines of a kept briefing, if it has them (one kept without summaries has none worth reusing)."""
+        language = kept.get("language")
+        if not kept.get("summarised") or language not in ("en", "ar"):
+            return
+        for item in kept.get("emails", []):
+            if item.get("id") and not item.get("instructions"):
+                self.put(user_id, language, str(item["id"]), (str(item.get("summary", "")), str(item.get("why", ""))))
+
+    def __len__(self) -> int:
+        return len(self._lines)
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,9 +132,16 @@ class Briefing:
 
 
 async def prepare(
-    session: ToolSession, router: LLMRouter, data: DataClass, language: Language, *, deadline: float
+    session: ToolSession,
+    router: LLMRouter,
+    data: DataClass,
+    language: Language,
+    *,
+    deadline: float,
+    lines: Lines | None = None,
 ) -> Briefing:
-    """Gather today's meetings and the emails that need the user, summarise the emails, and write the reply."""
+    """Gather today's meetings and the emails that need the user, summarise the emails, and write the reply. Lines
+    the model wrote before (`lines`) are reused, and the new ones added to them."""
     style = (await session.style()).in_language(language)
     settings = await session.settings()
     profile = await session.profile()
@@ -100,14 +152,27 @@ async def prepare(
         session.graph, session.user, style.day_start(today), style.day_start(today + timedelta(days=1))
     )
     since = style.day_start(previous_working_day(today, settings.working_days))
-    inbox = await graph_mail.inbox_changes(session.graph, session.user, received_since=since)
-    chosen = needs_you(inbox.messages, me)[:MAX_EMAILS]
+    unread = await graph_mail.unread_mail(session.graph, session.user, received_since=since)
+    chosen = needs_you(unread.messages, me)[:MAX_EMAILS]
 
     meeting_items = [_meeting_item(session, meeting, me) for meeting in meetings]
-    email_items, summarised = await email_lines(session, router, data, chosen, language, deadline=deadline)
+    email_items, summarised = await email_lines(session, router, data, chosen, language, deadline=deadline, lines=lines)
+    for item, mail in zip(email_items, chosen, strict=True):
+        folder = unread.folders.get(mail.folder_id)
+        item["folder"] = one_line(folder.name, 60) if folder is not None and not folder.inbox else ""
+    counts = unread_counts(unread.folders)
     first_name = one_line(profile.display_name, 60).split(" ")[0] if profile.display_name else ""
-    shown = briefing_view(meeting_items, email_items, language, style, summarised=summarised, name=first_name)
+    shown = briefing_view(
+        meeting_items, email_items, language, style, summarised=summarised, name=first_name, unread=counts
+    )
     return Briefing(view_text(shown), meeting_items, email_items, summarised, shown, today.isoformat(), first_name)
+
+
+def unread_counts(folders: dict[str, Folder]) -> list[tuple[str, int]]:
+    """Unread mail by folder, as Outlook counts it: the inbox first, then the folders with the most."""
+    held = [folder for folder in folders.values() if folder.unread > 0]
+    held.sort(key=lambda f: (not f.inbox, -f.unread, f.name.casefold()))
+    return [(one_line(folder.name, 60), folder.unread) for folder in held]
 
 
 async def email_lines(
@@ -118,9 +183,11 @@ async def email_lines(
     language: Language,
     *,
     deadline: float,
+    lines: Lines | None = None,
 ) -> tuple[list[dict[str, Any]], bool]:
     """The briefing's emails as items for the reply, each with its warnings and the model's line, and whether the
-    lines came. The briefing eval (evals/briefing.py) runs this too."""
+    lines came. Only emails without a line in `lines` go to the model. The briefing eval (evals/briefing.py) runs
+    this too."""
     own = await session.own_domain()
     borrowed = await borrowed_names(session, chosen, own)
     elsewhere = await replies_elsewhere(session, chosen, own)
@@ -148,23 +215,36 @@ async def email_lines(
                 "wrong_day": False,
                 "summary": "",
                 "why": "",
+                "folder": "",
             }
         )
 
-    summarised = not refs
-    if refs:
-        lines = await _summaries(session, router, data, refs, language, deadline)
-        if lines is not None:
-            summarised = True
-            for item in email_items:
-                summary, why = lines.get(item["ref"], ("", ""))
-                if (summary or why) and wrong_day(f"{summary} {why}", refs[item["ref"]]):
-                    item["wrong_day"] = True
-                    summary, why = "", ""  # the card shows the subject
-                item["summary"], item["why"] = summary, why
-            dropped = sum(item["wrong_day"] for item in email_items)
-            if dropped:
-                log.info("Briefing lines dropped for naming a day the email doesn't: %s", dropped)
+    user_id = session.user.user_id
+    found: dict[str, tuple[str, str]] = {}
+    for ref, mail in refs.items():
+        line = lines.get(user_id, language, mail.id) if lines is not None else None
+        if line is not None:
+            found[ref] = line
+    new = {ref: mail for ref, mail in refs.items() if ref not in found}
+    summarised = True
+    if new:
+        made = await _summaries(session, router, data, new, language, deadline)
+        if made is None:
+            summarised = False
+        else:
+            for ref, mail in new.items():
+                found[ref] = made.get(ref, ("", ""))  # one the model left out shows its subject
+                if lines is not None:
+                    lines.put(user_id, language, mail.id, found[ref])
+    for item in email_items:
+        summary, why = found.get(item["ref"], ("", ""))
+        if (summary or why) and wrong_day(f"{summary} {why}", refs[item["ref"]]):
+            item["wrong_day"] = True
+            summary, why = "", ""  # the card shows the subject
+        item["summary"], item["why"] = summary, why
+    dropped = sum(item["wrong_day"] for item in email_items)
+    if dropped:
+        log.info("Briefing lines dropped for naming a day the email doesn't: %s", dropped)
     return email_items, summarised
 
 
@@ -189,17 +269,27 @@ async def todays(
     deadline: float,
     store: Store | None = None,
     keep_days: int = 14,
+    lines: Lines | None = None,
 ) -> Briefing:
-    """Today's briefing: the one the 07:00 job prepared, with a fresh look at the calendar (06 §3), or a new one.
-    A new one is kept for the rest of the day, but only with its summaries: without them it's worth redoing."""
+    """Today's briefing, with the calendar and unread mail read again every time (06 §3). Lines the model wrote
+    before are reused, from the briefing the 07:00 job kept and from `lines`, so only new emails wait for the model.
+    The first one of the day with its summaries is kept, if the job hasn't kept one: without them it's worth
+    redoing. If the mail can't be read, the kept one is shown as it was, with the calendar read again."""
     style = (await session.style()).in_language(language)
     today = style.today()
-    found = None
-    if store is not None:
-        found = await store.briefing(session.user.user_id, today)
-        if found is not None and found.get("language") == language:
-            return await from_stored(session, found, language)
-    made = await prepare(session, router, data, language, deadline=deadline)
+    found = await store.briefing(session.user.user_id, today) if store is not None else None
+    known = lines if lines is not None else Lines()
+    if found is not None:
+        known.learn(session.user.user_id, found)
+    try:
+        made = await prepare(session, router, data, language, deadline=deadline, lines=known)
+    except SignInRequired:
+        raise
+    except GraphError as error:
+        if found is None or found.get("language") != language:
+            raise
+        log.warning("Briefing shown as kept: Graph %s", error.status)
+        return await from_stored(session, found, language)
     if store is not None and found is None and made.summarised:  # never over the day's kept one
         await keep(store, session, made, language, keep_days)
     return made
@@ -214,7 +304,8 @@ async def keep(store: Store, session: ToolSession, made: Briefing, language: Lan
 
 
 async def from_stored(session: ToolSession, kept: dict[str, Any], language: Language) -> Briefing:
-    """A stored briefing with today's meetings read again, and its emails given references in this session."""
+    """A stored briefing with today's meetings read again, and its emails given references in this session: shown
+    when the mail can't be read."""
     style = (await session.style()).in_language(language)
     profile = await session.profile()
     me = profile.email.lower()
@@ -438,9 +529,10 @@ def briefing_text(
     *,
     summarised: bool,
     name: str = "",
+    unread: list[tuple[str, int]] | None = None,
 ) -> str:
     """The briefing as plain text, drawn from the same view as the briefing card."""
-    return view_text(briefing_view(meetings, emails, language, style, summarised=summarised, name=name))
+    return view_text(briefing_view(meetings, emails, language, style, summarised=summarised, name=name, unread=unread))
 
 
 def briefing_view(
@@ -451,7 +543,9 @@ def briefing_view(
     *,
     summarised: bool,
     name: str = "",
+    unread: list[tuple[str, int]] | None = None,
 ) -> View:
+    """`unread` is the unread mail in each folder (unread_counts), said after the heading of the emails."""
     now = style.local(style.now)
     part = "morning" if now.hour < 12 else "afternoon" if now.hour < 17 else "evening"
     greeting = replies.GREETING[language][part]
@@ -498,9 +592,12 @@ def briefing_view(
             side = replies.EXTERNAL[language] if item["external"] else ""
         reply_to = replies.REPLY_TO[language].format(address=item["reply_to"]) if item.get("reply_to") else ""
         held = replies.INSTRUCTIONS[language] if item.get("instructions") else ""
-        details = " · ".join(p for p in (when, side, reply_to, held) if p)
+        folder = replies.IN_FOLDER[language].format(folder=item["folder"]) if item.get("folder") else ""
+        details = " · ".join(p for p in (when, folder, side, reply_to, held) if p)
         warn = bool(borrowed or reply_to or held)
         email_items.append(entry(f"{index}.", line, details=details, link=item["link"], warn=warn))
+    counts = replies.unread_line(unread or [], SHOWN_FOLDERS, language)
+    no_summaries = "" if summarised else replies.NO_SUMMARIES[language]
     return view(
         title,
         subtitle=replies.briefing_counts(len(meetings), len(emails), language),
@@ -509,8 +606,8 @@ def briefing_view(
             section(
                 email_items,
                 heading=replies.NEEDS_YOU[language],
-                note="" if summarised else replies.NO_SUMMARIES[language],
-                empty=replies.NOTHING_URGENT[language],
+                note=" ".join(part for part in (counts, no_summaries) if part),
+                empty=" ".join(part for part in (replies.NOTHING_URGENT[language], counts) if part),
             ),
         ],
     )
